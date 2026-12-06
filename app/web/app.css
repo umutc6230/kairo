@@ -1266,6 +1266,14 @@ a.sp-satir { text-decoration: none; }
 .durum-cubugu > .dc-sag { width: 280px; box-sizing: border-box; justify-content: flex-end; padding-right: 6px; border-left: 1px solid var(--cizgi) !important; }
 .dc-sol > *, .dc-sag > * { height: 100%; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; white-space: nowrap; }
 .dc-sol > :not([hidden]) + :not([hidden]), .dc-sag > :not([hidden]):not(:empty) + :not([hidden]):not(:empty) { border-left: 1px solid var(--cizgi); }
+.durum-cubugu #sunucu-hapi { min-width: 0; max-width: 100%; overflow: hidden; }
+.durum-cubugu #sunucu-metni { overflow: hidden; text-overflow: ellipsis; }
+.durum-cubugu #proje-hapi { min-width: 0; flex-shrink: 1; overflow: hidden; }
+.durum-cubugu #proje-hapi > [data-ikon] { flex-shrink: 0; display: inline-flex; }
+.durum-cubugu #proje-metni { overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
+.durum-cubugu #proje-mod { flex-shrink: 0; }
+.durum-cubugu #proje-mod:not(:empty)::before { content: "·"; margin-right: 6px; opacity: 0.6; }
+.durum-cubugu #agecidi-hapi, .durum-cubugu #ram-metni { flex-shrink: 0; }
 #kok.kenar-kapali .durum-cubugu > .dc-sol { width: auto; }
 #kok:not(:has(.sag-panel:not([hidden]))) .durum-cubugu > .dc-sag { width: auto; }
 @media (max-width: 1100px) { .durum-cubugu > .dc-sag { width: auto; } }

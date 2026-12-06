@@ -165,14 +165,14 @@ export function modal({ baslik, icerik, dugmeler = [], genis = false, kapaninca 
   return { kapat, govde, arka };
 }
 
-export function onayla(baslik, metin, { evet = "Evet", tehlike = false } = {}) {
+export function onayla(baslik, metin, { evet = "Evet", hayir = "Vazgeç", tehlike = false } = {}) {
   return new Promise((coz) => {
     let sonuc = false;
     modal({
       baslik,
       icerik: `<p style="margin:0">${kacir(metin)}</p>`,
       dugmeler: [
-        { metin: "Vazgeç" },
+        { metin: hayir },
         { metin: evet, tur: tehlike ? "tehlike" : "ana", eylem: (k) => { sonuc = true; k(); } },
       ],
       kapaninca: () => coz(sonuc),
