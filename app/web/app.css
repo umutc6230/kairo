@@ -1320,3 +1320,73 @@ a.sp-satir { text-decoration: none; }
 .mesaj-alt .devam { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; }
 .mesaj-alt .devam[hidden] { display: none; }
 .mesaj-alt .devam svg { width: 12px; height: 12px; }
+
+/* ---- Kairo Mikro-Animasyon Katmani (01-12) ---- */
+/* 01. Yasayan Baykus Maskotu */
+@keyframes kairo-baykus-suz { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes kairo-baykus-kirp { 0%, 93%, 100% { transform: scaleY(1); } 96.5% { transform: scaleY(0.1); } }
+@keyframes kairo-baykus-dusun { 0%, 100% { transform: rotate(-4deg) translateY(0); } 50% { transform: rotate(4deg) translateY(-3px); } }
+#bos-durum .logo svg.baykus { animation: kairo-baykus-suz 3.4s ease-in-out infinite; }
+#bos-durum .logo.dusunuyor svg.baykus { animation: kairo-baykus-dusun 1.5s ease-in-out infinite; }
+svg.baykus .bk-goz { transform-origin: 6.5px 3.5px; animation: kairo-baykus-kirp 4.4s infinite; }
+
+/* 02 & 03. Canli Dusunme Kuresi + Token/MTP Sparkline */
+@keyframes kure-morf {
+  0%, 100% { border-radius: 46% 54% 58% 42% / 44% 56% 44% 56%; transform: scale(1) rotate(0deg); }
+  50% { border-radius: 58% 42% 46% 54% / 56% 44% 56% 44%; transform: scale(1.1) rotate(180deg); }
+}
+.kure-canli { width: 14px; height: 14px; flex-shrink: 0; display: inline-block; background: radial-gradient(circle at 30% 30%, #7aa2f7, #2bb6a8); box-shadow: 0 0 10px rgba(43, 182, 168, .45); animation: kure-morf 3.2s ease-in-out infinite; transition: background .4s ease, box-shadow .4s ease; }
+.kure-canli[data-mod="web"] { background: radial-gradient(circle at 30% 30%, #5aa2ff, #1f6fd6); box-shadow: 0 0 10px rgba(90, 162, 255, .5); }
+.kure-canli[data-mod="code"] { background: radial-gradient(circle at 30% 30%, #4fd27e, #2bb6a8); box-shadow: 0 0 10px rgba(79, 210, 126, .5); }
+.kure-canli[data-mod="tool"] { background: radial-gradient(circle at 30% 30%, #f2b24c, #e07a4f); box-shadow: 0 0 10px rgba(224, 122, 79, .5); }
+.ak-spark { width: 48px; height: 16px; margin-left: 4px; opacity: .88; flex-shrink: 0; }
+
+/* 04. Dikte / Ses Dalga Gorsellestirici */
+.dikte-dalga { width: 76px; height: 18px; vertical-align: middle; margin-right: 6px; flex-shrink: 0; }
+
+/* 05. Mikro-Kutlama Canvas */
+.kairo-kutla-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 95; }
+
+/* 06. Enerji Kenarlikli Yazma Kutusu */
+@keyframes enerji-don { 0% { border-color: #2bb6a8aa; box-shadow: 0 0 0 1px #2bb6a844, 0 0 18px #2bb6a822; } 50% { border-color: #e07a4faa; box-shadow: 0 0 0 1px #e07a4f44, 0 0 20px #e07a4f22; } 100% { border-color: #2bb6a8aa; box-shadow: 0 0 0 1px #2bb6a844, 0 0 18px #2bb6a822; } }
+#yazma.akista { animation: enerji-don 2.6s ease-in-out infinite; }
+
+/* 07. Sivi Dolumlu Canli Baglam Halkasi */
+@keyframes bh-dalga-kay { from { transform: translateX(0); } to { transform: translateX(-20px); } }
+@keyframes bh-kritik { 0%, 100% { box-shadow: 0 0 0 0 rgba(242, 112, 107, .45); } 50% { box-shadow: 0 0 0 5px rgba(242, 112, 107, 0); } }
+.bh-sivi-seviye { transition: transform .35s ease; }
+.bh-sivi-dalga { fill: #2bb6a8; fill-opacity: .42; animation: bh-dalga-kay 2.4s linear infinite; }
+.baglam-halka.uyari .bh-sivi-dalga { fill: var(--sari); }
+.baglam-halka.kritik .bh-sivi-dalga { fill: var(--kirmizi); }
+.baglam-halka.kritik-nabiz { border-radius: 50%; animation: bh-kritik 1.4s ease-in-out infinite; }
+
+/* 08. Kopyala / Sabitle / Gonder Yayli Mikro-Tepkiler */
+@keyframes gonder-uc { 0% { transform: translateY(0); opacity: 1; } 45% { transform: translateY(-10px); opacity: 0; } 55% { transform: translateY(10px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
+@keyframes raptiye-pop { 0% { transform: scale(1) rotate(0); } 40% { transform: scale(1.26) rotate(-18deg); } 75% { transform: scale(.92) rotate(8deg); } 100% { transform: scale(1) rotate(0); } }
+@keyframes kopya-uc { 0% { opacity: 0; transform: translate(-50%, 4px) scale(.9); } 20%, 75% { opacity: 1; transform: translate(-50%, -6px) scale(1); } 100% { opacity: 0; transform: translate(-50%, -14px) scale(.95); } }
+#btn-gonder.gonder-firla svg { animation: gonder-uc .42s cubic-bezier(.22, 1, .36, 1); }
+.sabitle.raptiye-zipla svg { animation: raptiye-pop .4s cubic-bezier(.34, 1.56, .64, 1); }
+.kopya.kopya-ok, .kod-kopyala.kopya-ok { color: var(--yesil) !important; }
+.kopya-ucan { position: fixed; z-index: 90; pointer-events: none; padding: 2px 8px; border-radius: 6px; background: var(--yesil); color: #111; font-size: 11.5px; font-weight: 600; animation: kopya-uc .92s ease forwards; }
+
+/* 09. Arac Satiri Isik Taramasi */
+@keyframes arac-shimmer { 0% { transform: translateX(-100%); } 100% { transform: translateX(220%); } }
+.sohbet-plan .plan-suruyor { position: relative; overflow: hidden; border-radius: 6px; }
+.sohbet-plan .plan-suruyor::after { content: ""; position: absolute; inset: 0; width: 45%; background: linear-gradient(90deg, transparent, rgba(43, 182, 168, .18), transparent); animation: arac-shimmer 1.5s ease-in-out infinite; pointer-events: none; }
+
+/* 10. Model & MTP Vites Gecis Hapi */
+@keyframes vites-kay { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+#hap-model-metni.vites-giris { display: inline-block; animation: vites-kay .24s cubic-bezier(.22, 1, .36, 1); }
+
+/* 11. Gunes <-> Ay Akici SVG Morf Dugmesi */
+.tema-morf .tm-svg { width: 18px; height: 18px; transition: transform .5s cubic-bezier(.34, 1.56, .64, 1); }
+.tema-morf .tm-rays { transform-origin: 12px 12px; transition: opacity .28s ease, transform .45s cubic-bezier(.34, 1.56, .64, 1); }
+.tema-morf .tm-core { transition: r .35s cubic-bezier(.34, 1.56, .64, 1); }
+.tema-morf .tm-cutout { transition: cx .4s cubic-bezier(.34, 1.56, .64, 1), cy .4s cubic-bezier(.34, 1.56, .64, 1); }
+.tema-morf.ay-modu .tm-svg { transform: rotate(-22deg); }
+.tema-morf.ay-modu .tm-rays { opacity: 0; transform: scale(.35) rotate(45deg); }
+
+/* 12. Isik Takipli & Miknatisli Oneri Cipleri */
+#bos-durum .kart-satir, .oneri-cip, .ornek, .bos-kart { position: relative; overflow: hidden; transition: transform .18s cubic-bezier(.22, 1, .36, 1), border-color .2s, background-color .15s; }
+#bos-durum .kart-satir::before, .oneri-cip::before, .ornek::before, .bos-kart::before { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity .2s; background: radial-gradient(90px circle at var(--mx, 50%) var(--my, 50%), rgba(43, 182, 168, .22), transparent 70%); pointer-events: none; }
+#bos-durum .kart-satir:hover::before, .oneri-cip:hover::before, .ornek:hover::before, .bos-kart:hover::before { opacity: 1; }

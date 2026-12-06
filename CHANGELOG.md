@@ -3,6 +3,7 @@
 Kairo icin onemli degisiklikler. En yeni en ustte. Tweet'e girmemis kayitlar "Yayinlanmamis" altinda birikir.
 
 ## Yayinlanmamis
+- Sohbet arayüzüne 12 mikro-animasyon eklendi: yaşayan Kairo baykuşu, canlı düşünme küresi ve tok/sn nabız grafiği, dikte dalga görselleştirici, mikro-kutlama parçacıkları, enerji kenarlıklı yazma kutusu, sıvı dolumlu bağlam halkası, yaylı ikon tepkileri, araç satırı tarama ışığı, model vites geçişi, güneş-ay tema morfu ve mıknatıslı öneri çipleri.
 - Sohbetteki tüm tıklanabilir öğeler (GitHub PR ve kısa `PR #no`, GitHub Issue, proje dosya/klasör yolları ve web linkleri) için fareyle üzerine gelince açılan yüzen mini bilgi kartları eklendi.
 
 ## 2026-12-06 (tweet: 2026-12-06)
