@@ -19,7 +19,6 @@ import { dockAcKapa, dockKur, degisiklikYenile } from "./dock.js";
 import { gorunumUygula, kisayolEslesir } from "./ayarlar2.js";
 import { rutinleriYukle, rutinlerKur } from "./rutinler.js";
 import { ajanlarKur, ajanlarYukle } from "./ajanlar.js";
-import { miniHaritaKur } from "./minimap.js";
 import { DURUM_ETIKET, gorevDurumlari, oturumDali, oturumDurumu, oturumKoord, sabitDegistir, sabitler } from "./oturum_durumu.js";
 import { ajanBloklariniCiz, ajanKayitlariniBirlestir, ajanliOturum, akisVar, calisanOturumId, durdur, mesajlariCiz, sohbetKur, sohbetRunlari, yeniSohbetEkrani } from "./sohbet.js";
 import { komutlarKur } from "./komutlar.js";
@@ -676,7 +675,6 @@ async function baslat() {
   gorevlerKur();
   ozellestirSekmeleri();
   $("#sp-proje").onclick = () => projeAc();
-  miniHaritaKur();
   sagPanelKur({ baglayiciAc: () => ayarlarAc("mcp"), ayarAc: () => ayarlarAc(), degisiklikAc: () => dockAcKapa("degisiklik", true) });
   uzantiYuzeyleriKur();
   dockKur();

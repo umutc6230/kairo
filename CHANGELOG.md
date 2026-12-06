@@ -3,6 +3,7 @@
 Kairo icin onemli degisiklikler. En yeni en ustte. Tweet'e girmemis kayitlar "Yayinlanmamis" altinda birikir.
 
 ## Yayinlanmamis
+- Etkileşimli ajan sohbetlerinde araç/dosya değişikliği gerektirmeyen düz soru-cevaplarda çıkan "Not verified / Gecerli arac kaniti gosterilmedi" uyarısı kaldırıldı, düz metin yanıtların ikinci LLM turuna girmeden tek turda bitmesi ve olay akışının 4 kat daha hızlı (0.25 sn) güncellenmesi sağlandı; sohbet mini haritasının sol kenarda mesaj metniyle üst üste binmesi giderildi.
 - Canlı RAM Yöneticisi kompakt açılır kart tasarımına dönüştürüldü: varsayılan olarak tek satırlık özet şerit görünür, açıldığında çalışan uygulamalar 2 sütunlu kompakt ızgarada onay kutularıyla seçilip tek tıkla toplu kapatılır ve tahmini RAM kazanımı canlı çubukta gösterilir.
 - "Görevi iptal et" onay penceresindeki çift "Cancel" düğmesi ("Keep running" / "Stop task", Türkçe "Çalışmaya devam et" / "Görevi durdur") ve alt durum çubuğunda proje/izin etiketinin kesilip sunucu göstergesiyle çakışması düzeltildi.
 - Yerel/Hugging Face modellerde "Bellek az" uyarısında en çok RAM kullanan uygulamaları tek tıkla "Kapat" düğmesiyle listeleyen canlı RAM Yöneticisi eklendi; yeterli bellek açılınca bant yeşile dönüp bekleyen yanıtı otomatik başlatır.

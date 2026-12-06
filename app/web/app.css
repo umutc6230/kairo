@@ -1110,7 +1110,8 @@ a.sp-satir { text-decoration: none; }
 .ol-etiket > span { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-width: 0; }
 .ol-etiket > button { flex: none; }
 /* mesaj gezinme seridi (sohbet solu) */
-.mesaj-serit { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 6px; max-height: 60%; overflow: hidden; z-index: 2; }
+#g-sohbet:has(.mesaj-serit:not([hidden])) .mesajlar { padding-left: 38px; }
+.mesaj-serit { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 6px; max-height: 60%; overflow: hidden; z-index: 2; }
 .mesaj-serit[hidden] { display: none; }
 .mesaj-serit button { width: 14px; height: 6px; padding: 2px 0; border: 0; background: none; cursor: pointer; }
 .mesaj-serit button::before { content: ""; display: block; width: 8px; height: 2px; border-radius: 1px; background: var(--metin, #eee); opacity: .35; transition: width .15s, opacity .15s; }
@@ -1174,7 +1175,8 @@ a.sp-satir { text-decoration: none; }
 .proje-grup .oturum { font-size: 13.5px; padding: 6px 8px; }
 
 /* ---- sohbet mini haritasi ---- */
-.mini-harita { position: absolute; left: 10px; top: 24px; bottom: 140px; width: 14px; z-index: 2; }
+#g-sohbet:has(.mini-harita:not([hidden])) .mesajlar { padding-left: 38px; }
+.mini-harita { position: absolute; left: 8px; top: 24px; bottom: 140px; width: 14px; z-index: 2; pointer-events: auto; }
 .mm-cizgi { position: absolute; left: 0; width: 10px; height: 2px; padding: 0; border: 0; border-radius: 1px; background: var(--cizgi2); cursor: pointer; transition: width .12s, background .12s; }
 .mm-cizgi::before { content: ""; position: absolute; inset: -4px -2px; }
 .mm-cizgi:hover { width: 14px; background: var(--soluk); }
