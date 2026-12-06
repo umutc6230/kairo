@@ -18,7 +18,7 @@ from urllib.parse import urljoin, urlsplit
 
 import httpx
 from fastapi import APIRouter
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app import URUN_ADI
 from app.agent import cli_ajan
@@ -62,7 +62,8 @@ ONIZLEME_LINK_ONBELLEK_MAX = 100
 
 
 class _SurecKapatIstegi(BaseModel):
-    ad: str
+    ad: str = ""
+    adlar: list[str] = Field(default_factory=list)
 
 
 class _MetaAyikla(HTMLParser):
@@ -166,11 +167,30 @@ def router_olustur(b: Any) -> APIRouter:
 
     @r.post("/api/sistem/ram-kapat")
     async def sistem_ram_kapat(istek: _SurecKapatIstegi) -> dict:
+        if istek.adlar:
+            sonuc = await asyncio.to_thread(sys_servis.uygulamalari_kapat, istek.adlar)
+            bel, uygs = await asyncio.to_thread(
+                lambda: (sys_servis.bellek(), sys_servis.ram_kullanan_uygulamalar(8))
+            )
+            return {
+                "kapatildi": bool(sonuc["kapatilanlar"]),
+                "kapatilanlar": sonuc["kapatilanlar"],
+                "basarisizlar": sonuc["basarisizlar"],
+                "bellek": bel,
+                "uygulamalar": uygs,
+            }
         kapatildi = await asyncio.to_thread(sys_servis.uygulama_kapat, istek.ad)
         bel, uygs = await asyncio.to_thread(
             lambda: (sys_servis.bellek(), sys_servis.ram_kullanan_uygulamalar(8))
         )
-        return {"kapatildi": kapatildi, "ad": istek.ad, "bellek": bel, "uygulamalar": uygs}
+        return {
+            "kapatildi": kapatildi,
+            "ad": istek.ad,
+            "kapatilanlar": [istek.ad] if kapatildi else [],
+            "basarisizlar": [] if kapatildi else [istek.ad],
+            "bellek": bel,
+            "uygulamalar": uygs,
+        }
 
     # ---- Review ve GitHub PR karti ----
     @r.get("/api/review/diff")

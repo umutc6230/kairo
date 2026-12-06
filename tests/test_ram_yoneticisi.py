@@ -95,3 +95,48 @@ def test_api_ram_uygulamalar_ve_kapat(tmp_path: Path):
             assert r_ok.status_code == 200
             assert r_ok.json()["kapatildi"] is True
             assert r_ok.json()["bellek"]["bos_gb"] == 6.8
+
+        # Toplu kapatma (checkbox secimi): korunan varsa 400
+        r_toplu_yasak = c.post(
+            "/api/sistem/ram-kapat",
+            json={"adlar": ["chrome.exe", "svchost.exe"]},
+            headers=baslik,
+        )
+        assert r_toplu_yasak.status_code == 400
+
+        with (
+            patch(
+                "app.services.sistem.uygulamalari_kapat",
+                return_value={"kapatilanlar": ["chrome.exe", "Discord.exe"], "basarisizlar": []},
+            ),
+            patch("app.services.sistem.bellek", return_value={"bos_gb": 7.5, "toplam_gb": 16.0}),
+            patch("app.services.sistem.ram_kullanan_uygulamalar", return_value=[]),
+        ):
+            r_toplu = c.post(
+                "/api/sistem/ram-kapat",
+                json={"adlar": ["chrome.exe", "Discord.exe"]},
+                headers=baslik,
+            )
+            assert r_toplu.status_code == 200
+            veri = r_toplu.json()
+            assert veri["kapatildi"] is True
+            assert veri["kapatilanlar"] == ["chrome.exe", "Discord.exe"]
+            assert veri["basarisizlar"] == []
+            assert veri["bellek"]["bos_gb"] == 7.5
+
+
+def test_uygulamalari_kapat_tekil_ve_korunan_kontrolu():
+    with pytest.raises(UygulamaHatasi):
+        sistem.uygulamalari_kapat([])
+    with pytest.raises(UygulamaHatasi):
+        sistem.uygulamalari_kapat(["chrome.exe", "Kairo.exe"])
+
+    sahte_ok = SimpleNamespace(returncode=0)
+    sahte_hata = SimpleNamespace(returncode=1)
+    with (
+        patch("app.services.sistem.sys.platform", "win32"),
+        patch("app.services.sistem.subprocess.run", side_effect=[sahte_ok, sahte_hata]),
+        patch("app.services.sistem.time.sleep"),
+    ):
+        sonuc = sistem.uygulamalari_kapat(["chrome.exe", "CHROME.exe", "Discord.exe"])
+    assert sonuc == {"kapatilanlar": ["chrome.exe"], "basarisizlar": ["Discord.exe"]}

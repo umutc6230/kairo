@@ -2025,5 +2025,11 @@
  "Kapatılıyor…": "Closing…",
  "Kapatılamadı": "Could not close",
  "Yüksek RAM kullanan kapatılabilir uygulama bulunamadı.": "No closable high-RAM apps found.",
- "Önce yukarıdan bellek aç; yeterli RAM olunca mesajın otomatik gönderilecek.": "Free up memory above first; your message will send automatically once enough RAM is available."
+ "Önce yukarıdan bellek aç; yeterli RAM olunca mesajın otomatik gönderilecek.": "Free up memory above first; your message will send automatically once enough RAM is available.",
+ "Bellek az": "Low memory",
+ "Bellek aç": "Free RAM",
+ "seçili": "selected",
+ "Yeterli": "Enough",
+ "Kapatmak için uygulama seç": "Select apps to close",
+ "Seçilenleri kapat": "Close selected"
 }

@@ -202,11 +202,16 @@ def ram_kullanan_uygulamalar(limit: int = 8, min_mb: int = 40) -> list[dict]:
     return liste[: max(1, min(limit, 20))]
 
 
-def uygulama_kapat(ad: str) -> bool:
-    """Kullanicinin acikca sectigi, korunmayan bir uygulamayi (exe adina gore) kapatir."""
+def _exe_dogrula(ad: str) -> str:
     temiz = (ad or "").strip()
     if not GECERLI_EXE.fullmatch(temiz) or temiz.lower() in KORUNAN_SURECLER:
         raise UygulamaHatasi("Bu sistem veya korunan uygulama sureci kapatilamaz.")
+    return temiz
+
+
+def uygulama_kapat(ad: str) -> bool:
+    """Kullanicinin acikca sectigi, korunmayan bir uygulamayi (exe adina gore) kapatir."""
+    temiz = _exe_dogrula(ad)
     if sys.platform != "win32":
         return False
     sonuc = subprocess.run(
@@ -218,6 +223,38 @@ def uygulama_kapat(ad: str) -> bool:
     if sonuc.returncode == 0:
         time.sleep(0.35)
     return sonuc.returncode == 0
+
+
+def uygulamalari_kapat(adlar: list[str]) -> dict[str, list[str]]:
+    """Secili birden fazla uygulamayi tek seferde dogrulayip kapatir."""
+    benzersiz: list[str] = []
+    gorulen: set[str] = set()
+    for ad in adlar:
+        temiz = _exe_dogrula(ad)
+        k = temiz.lower()
+        if k not in gorulen:
+            gorulen.add(k)
+            benzersiz.append(temiz)
+    if not benzersiz:
+        raise UygulamaHatasi("Kapatilacak uygulama secilmedi.")
+    kapatilanlar: list[str] = []
+    basarisizlar: list[str] = []
+    if sys.platform != "win32":
+        return {"kapatilanlar": kapatilanlar, "basarisizlar": benzersiz}
+    for temiz in benzersiz:
+        sonuc = subprocess.run(
+            ["taskkill", "/IM", temiz, "/F", "/T"],
+            capture_output=True,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+            timeout=8,
+        )
+        if sonuc.returncode == 0:
+            kapatilanlar.append(temiz)
+        else:
+            basarisizlar.append(temiz)
+    if kapatilanlar:
+        time.sleep(0.35)
+    return {"kapatilanlar": kapatilanlar, "basarisizlar": basarisizlar}
 
 
 def model_dosyalari(dizin: Path) -> dict[str, dict]:
