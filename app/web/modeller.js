@@ -56,7 +56,7 @@ async function yukluYukle() {
         ${m.acik ? '<span class="rozet yesil">açık</span>' : ""}${secili ? '<span class="rozet">seçili</span>' : ""}
         ${m.yerlesik ? '<span class="rozet">hazır gelen</span>' : '<span class="rozet yesil">indirilen</span>'}
         <span class="rozet">${m.dosya_var ? `${sayi(m.boyut_gb)} GB` : "dosya yok"}</span>
-        ${m.gorsel ? '<span class="rozet">resim/OCR</span>' : ""}${m.ses ? '<span class="rozet">ses</span>' : ""}</div>
+        ${m.gorsel ? '<span class="rozet">resim/OCR</span>' : ""}${m.ses ? '<span class="rozet">ses</span>' : ""}${m.mtp ? '<span class="rozet" title="MTP hızlandırma: taslak model birkaç kelimeyi önden tahmin eder">hızlı (MTP)</span>' : ""}</div>
         <div class="alt soluk">${kacir(aciklama(m))} · <code>${kacir(m.anahtar)}</code></div></div>
       <div class="skill-eylem">
         ${m.dosya_var && !secili ? '<button class="btn kucuk kullan">Kullan</button>' : ""}

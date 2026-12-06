@@ -31,6 +31,7 @@ ONBELLEK_SN = 600
 YASAKLI = re.compile(r"mtp|-0000\d-of-|imatrix\.gguf$", re.I)  # MTP taslak, parcali, imatrix verisi
 QUANT_SIRASI = ["i1-Q4_K_M", "Q4_K_M", "Q4_K_S", "IQ4_XS", "Q4_0"]
 MMPROJ_SIRASI = ["Q8_0", "q8_0", "F16", "f16", "BF16", "bf16"]
+MTP_ADI = re.compile(r"(^|[-_.])mtp([-_.]|$)", re.I)  # ggml-org: mtp-<model>-Q4_0.gguf
 
 
 # ---------------- arama ----------------
@@ -46,6 +47,20 @@ def dosya_sec(dosyalar: list[str]) -> tuple[str | None, str | None]:
         (d for q in MMPROJ_SIRASI for d in mmprojler if q in d), mmprojler[0] if mmprojler else None
     )
     return model, mmproj
+
+
+def mtp_sec(dosyalar: list[str], model: str | None) -> str | None:
+    """MTP taslak .gguf (hizlandirma): modelle ayni quant, yoksa Q4_0 > Q8_0 > ilki."""
+    mtpler = sorted(
+        d for d in dosyalar if d.lower().endswith(".gguf") and "/" not in d and MTP_ADI.search(d)
+    )
+    if not mtpler or not model:
+        return None
+    quant = next((q for q in QUANT_SIRASI if f"{q}.gguf" in model), None)
+    for tercih in ([quant] if quant else []) + ["Q4_0", "Q8_0"]:
+        if secilen := next((d for d in mtpler if f"{tercih}.gguf" in d), None):
+            return secilen
+    return mtpler[0]
 
 
 def tahmini_boyut_gb(parametre: int | None, gorsel: bool) -> float | None:
@@ -212,7 +227,8 @@ class ModelKaydi:
                 **{
                     k: p[k]
                     for k in ("anahtar", "ad", "dosya", "mmproj", "ram_gb", "ses", "aciklama")
-                }
+                },
+                mtp=p.get("mtp", ""),
             )
 
     def ekle(self, profil: dict) -> None:
@@ -279,7 +295,7 @@ class Indirici:
         model, mmproj = dosya_sec(list(bilgi))
         if not model:
             raise UygulamaHatasi("Bu depoda uygun 4-bit GGUF dosyasi yok.")
-        dosyalar = [{"ad": model, "repo": repo, **bilgi[model]}]
+        dosyalar = [{"ad": model, "repo": repo, "tur": "model", **bilgi[model]}]
         mmproj_repo = repo
         if not mmproj and "-i1-GGUF" in repo:  # mradermacher: mmproj statik depoda
             mmproj_repo = repo.replace("-i1-GGUF", "-GGUF")
@@ -287,7 +303,9 @@ class Indirici:
             _, mmproj = dosya_sec(list(ek))
             bilgi |= ek
         if mmproj:
-            dosyalar.append({"ad": mmproj, "repo": mmproj_repo, **bilgi[mmproj]})
+            dosyalar.append({"ad": mmproj, "repo": mmproj_repo, "tur": "mmproj", **bilgi[mmproj]})
+        if mtp := mtp_sec(list(bilgi), model):
+            dosyalar.append({"ad": mtp, "repo": repo, "tur": "mtp", **bilgi[mtp]})
         toplam = sum(d["boyut"] for d in dosyalar)
         bos = self.disk_bos_gb()
         if bos is not None and toplam / 1024**3 > bos - 2:
@@ -324,15 +342,19 @@ class Indirici:
             hedef_klasor.mkdir(parents=True, exist_ok=True)
             for d in i.dosyalar:
                 (gecici / f"{d['ad']}.part").replace(hedef_klasor / d["ad"])
-            model, mmproj = i.dosyalar[0], (i.dosyalar[1] if len(i.dosyalar) > 1 else None)
+            model = i.dosyalar[0]
+            mmproj = next((d for d in i.dosyalar if d.get("tur") == "mmproj"), None)
+            mtp = next((d for d in i.dosyalar if d.get("tur") == "mtp"), None)
             ses = bool(mmproj) and gguf_ses_var(self.model_klasoru / "models" / mmproj["ad"])
             ozellik = "metin" + (", resim" if mmproj else "") + (", ses" if ses else "")
+            ozellik += ", MTP hizlandirma" if mtp else ""
             self.kayit.ekle(
                 {
                     "anahtar": i.anahtar,
                     "ad": i.repo.split("/")[-1].removesuffix("-GGUF"),
                     "dosya": model["ad"],
                     "mmproj": mmproj["ad"] if mmproj else "",
+                    "mtp": mtp["ad"] if mtp else "",
                     "ram_gb": round(i.toplam / 1024**3, 1),
                     "ses": ses,
                     "aciklama": f"Hugging Face: {i.repo}. {ozellik}.",
@@ -383,7 +405,7 @@ class Indirici:
         if profil is None:
             raise Bulunamadi(f"Model bulunamadi: {anahtar}")
         silinen = []
-        for ad in (profil.dosya, profil.mmproj):
+        for ad in (profil.dosya, profil.mmproj, profil.mtp):
             if not ad:
                 continue
             # komple: model dosyasi + yarim kalmis indirme parcasi
