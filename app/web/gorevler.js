@@ -559,7 +559,7 @@ function detayCiz(r) {
 }
 
 export async function goreviIptalEt(id) {
-  if (!(await onayla("Görevi iptal et", "Çalışan görev durdurulsun mu? Yapılan dosya değişiklikleri geri alınmaz (checkpoint'ten ayrıca geri alabilirsiniz).", { evet: "İptal et", tehlike: true }))) return;
+  if (!(await onayla("Görevi iptal et", "Çalışan görev durdurulsun mu? Yapılan dosya değişiklikleri geri alınmaz (checkpoint'ten ayrıca geri alabilirsiniz).", { hayir: "Çalışmaya devam et", evet: "Görevi durdur", tehlike: true }))) return;
   return api(`/api/gorevler/${id}/iptal`, { method: "POST" });
 }
 
