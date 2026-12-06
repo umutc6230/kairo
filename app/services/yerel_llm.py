@@ -37,7 +37,7 @@ from typing import Any, Literal, get_args
 import httpx
 
 VARSAYILAN_ADRES = "http://127.0.0.1:8080/v1"
-VARSAYILAN_MODEL = "deepseek-heretic"
+VARSAYILAN_MODEL = "gemma4-e4b"
 VARSAYILAN_DIZIN = Path(os.environ.get("YEREL_LLM_DIZIN", r"C:\Users\umuti\Projects\llm"))
 ANA_MODEL = "DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic.i1-Q4_K_M.gguf"
 GORUNTU_MODULU = "DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic.mmproj-Q8_0.gguf"
@@ -54,11 +54,25 @@ class ModelProfili:
     ram_gb: float  # model + goruntu modulu; bos RAM bundan ~1-2 GB fazla olmali
     ses: bool  # ses girisi (input_audio) var mi
     aciklama: str
+    # MTP taslak modeli (speculative decoding); dosya varsa sunucu --spec-type draft-mtp ile
+    # acilir. Olcum (2026-12-06, Gemma 4 E4B, dahili Radeon): metin 8.9 -> ~11 tok/sn,
+    # 3 satir OCR 8.7 -> 2-5 sn.
+    mtp: str = ""
 
 
 MODELLER: dict[str, ModelProfili] = {
     p.anahtar: p
     for p in (
+        ModelProfili(
+            "gemma4-e4b",
+            "Gemma 4 E4B (resmi)",
+            "gemma-4-E4B-it-Q4_0.gguf",
+            "mmproj-gemma-4-E4B-it-Q8_0.gguf",
+            5.2,
+            True,
+            "Onerilen. Resmi Google modeli; metin, OCR, arac, ses. MTP ile hizli.",
+            mtp="mtp-gemma-4-E4B-it-Q4_0.gguf",
+        ),
         ModelProfili(
             "deepseek-heretic",
             "DeepSeek-V4-Pro Qwen3.5 9B heretic",
@@ -66,7 +80,7 @@ MODELLER: dict[str, ModelProfili] = {
             GORUNTU_MODULU,
             6.2,
             False,
-            "Varsayilan. Metin, OCR, arac cagirma, JSON.",
+            "Metin, OCR, arac cagirma, JSON.",
         ),
         ModelProfili(
             "gemma4-12b-heretic",
@@ -444,6 +458,9 @@ class YerelLLM:
         mmproj = self.dizin / "models" / self.profil.mmproj
         if goruntu and mmproj.exists():
             komut += ["--mmproj", str(mmproj)]
+        mtp = self.dizin / "models" / self.profil.mtp
+        if self.profil.mtp and mtp.exists():  # yoksa hizlandirmasiz acilir, hata degil
+            komut += ["-md", str(mtp), "--spec-type", "draft-mtp", "-ngld", "99"]
         return komut
 
     async def _acik_modeller(self) -> list[str]:

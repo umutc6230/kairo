@@ -18,7 +18,8 @@ const DUSUNME_TR = {
   derin: { ad: "Derin (en iyi sonuç)", kisa: "Derin", aciklama: "Sınırsız düşünür. Zor problem, karar ve analiz için; bekleme uzun olabilir.", sure: "~1 - 10 dk" },
 };
 const MODEL_TR = {
-  "deepseek-heretic": "Varsayılan. Metin, OCR, araç çağırma, JSON.",
+  "gemma4-e4b": "Önerilen. Resmi Google modeli; metin, OCR, araç, ses. MTP ile hızlı.",
+  "deepseek-heretic": "Metin, OCR, araç çağırma, JSON.",
   "gemma4-12b-heretic": "En güçlü. Metin, OCR, araç, ses. ~9-10 GB boş RAM ister.",
   "gemma4-e4b-heretic": "Hafif. Metin, OCR, araç, ses.",
 };

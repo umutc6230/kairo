@@ -57,7 +57,7 @@ def test_ayar_deposu_bozuk_alan_kurtarilir(tmp_path):
     depo = AyarDeposu(tmp_path)
     json_yaz(depo.yol, {"model": "silinmis-model", "dusunme": "dengeli", "max_tokens": 9})
     a = depo.oku()
-    assert a.model == "deepseek-heretic" and a.dusunme == "dengeli" and a.max_tokens == 1024
+    assert a.model == "gemma4-e4b" and a.dusunme == "dengeli" and a.max_tokens == 1024
     assert depo.guncelle({"adres": "http://localhost:9000"}).adres == "http://localhost:9000/v1"
     with pytest.raises(ValueError):
         depo.guncelle({"dusunme": "cok"})

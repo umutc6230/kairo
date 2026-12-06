@@ -36,6 +36,7 @@ async def test_durum_model_listesi(istemci, sunucu):
     d = (await istemci.get("/api/durum")).json()
     assert d["sunucu_acik"] and d["durum"] == "hazir" and d["motor_var"]
     assert {m["anahtar"] for m in d["modeller"]} == {
+        "gemma4-e4b",
         "deepseek-heretic",
         "gemma4-12b-heretic",
         "gemma4-e4b-heretic",
@@ -47,7 +48,7 @@ async def test_durum_model_listesi(istemci, sunucu):
 
 async def test_ayarlar_oku_yaz_ve_turkce_dogrulama(istemci):
     a = (await istemci.get("/api/ayarlar")).json()
-    assert a["model"] == "deepseek-heretic" and a["dusunme"] == "kapali"
+    assert a["model"] == "gemma4-e4b" and a["dusunme"] == "kapali"
     r = await istemci.put("/api/ayarlar", json={"model": "gemma4-e4b-heretic", "dusunme": "derin"})
     assert r.json()["model"] == "gemma4-e4b-heretic"
     r = await istemci.put("/api/ayarlar", json={"model": "yok"})

@@ -70,7 +70,7 @@ async def test_metin_dusunme_kapali_gider():
 
     assert await istemci(isle).metin("Baskent?") == "Ankara"
     assert gorulen["chat_template_kwargs"] == {"enable_thinking": False}
-    assert gorulen["model"] == "deepseek-heretic"
+    assert gorulen["model"] == yl.VARSAYILAN_MODEL
 
 
 def govde_yakala():
@@ -269,7 +269,7 @@ async def test_baslat_komutu_mmproj_ekler(tmp_path):
     (tmp_path / "models").mkdir()
     (tmp_path / "llama.cpp" / "llama-server.exe").write_bytes(b"")
     (tmp_path / "models" / ANA_MODEL).write_bytes(b"")
-    llm = YerelLLM(dizin=tmp_path)
+    llm = YerelLLM(dizin=tmp_path, model="deepseek-heretic")
     assert "--mmproj" not in llm._baslat_komutu(8080, goruntu=True)
     (tmp_path / "models" / GORUNTU_MODULU).write_bytes(b"")
     komut = llm._baslat_komutu(8081, goruntu=True)
@@ -748,7 +748,13 @@ async def test_gorsel_bellek_yetmezse_anlasilir_hata():
 
 # --- Coklu model ve ses -----------------------------------------------------------------
 def test_model_profilleri_ve_baslat_komutu(tmp_path):
-    assert set(yl.MODELLER) == {"deepseek-heretic", "gemma4-12b-heretic", "gemma4-e4b-heretic"}
+    assert set(yl.MODELLER) == {
+        "gemma4-e4b",
+        "deepseek-heretic",
+        "gemma4-12b-heretic",
+        "gemma4-e4b-heretic",
+    }
+    assert yl.VARSAYILAN_MODEL == "gemma4-e4b" and yl.MODELLER["gemma4-e4b"].mtp
     assert [s["deger"] for s in yl.MODEL_SECENEKLERI] == list(yl.MODELLER)
     (tmp_path / "llama.cpp").mkdir()
     (tmp_path / "models").mkdir()
@@ -958,6 +964,30 @@ def test_baglam_boyutu_komuta_gider(tmp_path):
     (tmp_path / "models").mkdir()
     (tmp_path / "llama.cpp" / "llama-server.exe").write_bytes(b"")
     (tmp_path / "models" / ANA_MODEL).write_bytes(b"")
-    komut = YerelLLM(dizin=tmp_path, baglam=16384)._baslat_komutu(8080, goruntu=False)
+    komut = YerelLLM(dizin=tmp_path, model="deepseek-heretic", baglam=16384)._baslat_komutu(
+        8080, goruntu=False
+    )
     assert komut[komut.index("-c") + 1] == "16384"
-    assert "8192" in YerelLLM(dizin=tmp_path)._baslat_komutu(8080, goruntu=False)
+    assert "8192" in YerelLLM(dizin=tmp_path, model="deepseek-heretic")._baslat_komutu(
+        8080, goruntu=False
+    )
+
+
+def test_mtp_dosyasi_varsa_hizlandirma_acilir(tmp_path):
+    (tmp_path / "llama.cpp").mkdir()
+    (tmp_path / "models").mkdir()
+    (tmp_path / "llama.cpp" / "llama-server.exe").write_bytes(b"")
+    profil = yl.MODELLER["gemma4-e4b"]
+    (tmp_path / "models" / profil.dosya).write_bytes(b"")
+    llm = YerelLLM(dizin=tmp_path, model="gemma4-e4b")
+    assert "--spec-type" not in llm._baslat_komutu(8080, goruntu=False)  # dosya yok: hizlandirmasiz
+    (tmp_path / "models" / profil.mtp).write_bytes(b"")
+    komut = llm._baslat_komutu(8080, goruntu=False)
+    i = komut.index("-md")
+    assert komut[i + 1].endswith(profil.mtp)
+    assert komut[i + 2 : i + 6] == ["--spec-type", "draft-mtp", "-ngld", "99"]
+    # mtp'siz profil (eski kayit) hic eklemez
+    (tmp_path / "models" / ANA_MODEL).write_bytes(b"")
+    assert "-md" not in YerelLLM(dizin=tmp_path, model="deepseek-heretic")._baslat_komutu(
+        8080, goruntu=False
+    )

@@ -3,6 +3,7 @@
 Kairo icin onemli degisiklikler. En yeni en ustte. Tweet'e girmemis kayitlar "Yayinlanmamis" altinda birikir.
 
 ## Yayinlanmamis
+- Resmi Gemma 4 E4B modeli varsayılan yapıldı ve MTP (speculative decoding, `--spec-type draft-mtp`) hızlandırma desteği `yerel_llm`, Model Mağazası ve arayüze eklendi.
 - Sabit/uygulayıcı modelli görevlerde bağlam penceresi aktif model yerine görevin kendi modeline göre hesaplanır; CLI izin köprüsü Codex ve Antigravity CLI sağlayıcılarını da kapsayacak şekilde genişletildi.
 
 ## 2026-11-26 (tweet: 2026-11-26)

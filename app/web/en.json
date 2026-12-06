@@ -531,7 +531,7 @@
  "Ek klasör ekle": "Add extra folder",
  "Ek klasör yetkilendir (kök dışı)": "Authorize extra folder (outside the root)",
  "Ekle": "Add",
- "Eklentiler": "Extensions",
+ "Eklentiler": "Add-ons",
  "Eklentiler (bağlayıcı, skill, plugin)": "Extensions (connectors, skills, plugins)",
  "Eklentilerde ara": "Search extensions",
  "Ekli": "Attached",
@@ -1960,5 +1960,18 @@
  "Bu oturumda hep izin ver": "Always allow in this session",
  "İzin ver": "Allow",
  "Editör bağlamını kaldır": "Clear editor context",
- "Örn: Her zaman Türkçe cevap ver.\n@~/Documents/brain/BRAIN-POLICY.md": "E.g. Always answer in English.\n@~/Documents/brain/BRAIN-POLICY.md"
+ "Örn: Her zaman Türkçe cevap ver.\n@~/Documents/brain/BRAIN-POLICY.md": "E.g. Always answer in English.\n@~/Documents/brain/BRAIN-POLICY.md",
+ "hızlı (MTP)": "fast (MTP)",
+ "MTP hızlandırma: taslak model birkaç kelimeyi önden tahmin eder": "MTP speedup: draft model predicts a few tokens ahead",
+ "Önerilen. Resmi Google modeli; metin, OCR, araç, ses. MTP ile hızlı.": "Recommended. Official Google model; text, OCR, tools, audio. Fast with MTP.",
+ "Metin, OCR, araç çağırma, JSON.": "Text, OCR, tool calling, JSON.",
+ "Gemma 4 E4B (resmi)": "Gemma 4 E4B (official)",
+ "Plugin'ler": "Plugins",
+ "Hook'lar": "Hooks",
+ "resim/OCR": "vision/OCR",
+ "Resim/OCR": "Vision/OCR",
+ "ses": "audio",
+ "Dosyalarını sil": "Delete files",
+ "Ollama'dan sil": "Remove from Ollama",
+ "Sohbetleri grupla": "Group chats"
 }

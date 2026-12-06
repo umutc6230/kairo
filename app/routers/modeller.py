@@ -237,7 +237,7 @@ def router_olustur(b: Any) -> APIRouter:
         klasor = b.indirici.model_klasoru / "models"
         liste = []
         for p in MODELLER.values():
-            dosyalar = [klasor / d for d in (p.dosya, p.mmproj) if d]
+            dosyalar = [klasor / d for d in (p.dosya, p.mmproj, p.mtp) if d]
             boyut = sum(d.stat().st_size for d in dosyalar if d.exists())
             liste.append(
                 {
@@ -247,6 +247,7 @@ def router_olustur(b: Any) -> APIRouter:
                     "ses": p.ses,
                     "gorsel": bool(p.mmproj) and (klasor / p.mmproj).exists(),
                     "dosya_var": (klasor / p.dosya).exists(),
+                    "mtp": bool(p.mtp) and (klasor / p.mtp).exists(),
                     "boyut_gb": round(boyut / 1024**3, 1),
                     "yerlesik": p.anahtar in b.kayit.yerlesik,
                     "repo": b.kayit.kaynak(p.anahtar),

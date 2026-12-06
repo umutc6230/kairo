@@ -14,6 +14,7 @@ from app.services.yerel_llm import MODELLER
 
 MODEL_VERI = b"GGUF" + b"m" * 5000
 MMPROJ_VERI = b"GGUF" + b"p" * 300
+MTP_VERI = b"GGUF" + b"t" * 100
 
 
 def mmproj_ses(ses: bool) -> bytes:
@@ -306,3 +307,61 @@ async def test_bos_sorgu_tumu_ve_sayfalama():
     assert "search" not in gorulen[0]  # bos sorgu: tum GGUF
     assert await magaza.ara("", imlec="ABC") == ([], "")
     assert gorulen[1]["cursor"] == "ABC"
+
+
+def test_mtp_sec():
+    assert mm.mtp_sec(["a-Q4_0.gguf", "mtp-a-Q8_0.gguf", "mtp-a-Q4_0.gguf"], "a-Q4_0.gguf") == (
+        "mtp-a-Q4_0.gguf"
+    )
+    assert mm.mtp_sec(["mtp-a-Q8_0.gguf", "mtp-a-BF16.gguf"], "a.Q4_K_M.gguf") == "mtp-a-Q8_0.gguf"
+    assert mm.mtp_sec(["mtp-a-BF16.gguf"], "a.Q4_K_M.gguf") == "mtp-a-BF16.gguf"
+    assert mm.mtp_sec(["a-Q4_0.gguf", "smtpx-Q4_0.gguf"], "a-Q4_0.gguf") is None  # kelime siniri
+    assert mm.mtp_sec(["mtp-a-Q4_0.gguf"], None) is None
+    # MTP dosyasi hicbir zaman ana model olarak secilmez
+    assert mm.dosya_sec(["mtp-a-Q4_0.gguf"]) == (None, None)
+
+
+async def test_indir_mtp_ile_kaydet_sil(ortam, hf):
+    _, kayit, indirici, klasor = ortam
+    hf.dosyalar["ggml-org/ornek-E4B-it-GGUF"] = {
+        "ornek-E4B-it-Q4_0.gguf": MODEL_VERI,
+        "mmproj-ornek-E4B-it-Q8_0.gguf": MMPROJ_VERI,
+        "mtp-ornek-E4B-it-Q8_0.gguf": b"buyuk",
+        "mtp-ornek-E4B-it-Q4_0.gguf": MTP_VERI,
+    }
+    i = await indirici.baslat("ggml-org/ornek-E4B-it-GGUF")
+    assert [(d["ad"], d["tur"]) for d in i.dosyalar] == [
+        ("ornek-E4B-it-Q4_0.gguf", "model"),
+        ("mmproj-ornek-E4B-it-Q8_0.gguf", "mmproj"),
+        ("mtp-ornek-E4B-it-Q4_0.gguf", "mtp"),
+    ]
+    await bekle(i, "bitti", "hata")
+    assert i.durum == "bitti", i.hata
+    p = MODELLER[i.anahtar]
+    assert p.mtp == "mtp-ornek-E4B-it-Q4_0.gguf" and p.mmproj == "mmproj-ornek-E4B-it-Q8_0.gguf"
+    assert (klasor / "models" / p.mtp).read_bytes() == MTP_VERI
+    assert "MTP" in p.aciklama
+    MODELLER.pop(i.anahtar)  # yeni surec: kayittan mtp geri gelir
+    mm.ModelKaydi(kayit.yol.parent).yukle()
+    assert MODELLER[i.anahtar].mtp == p.mtp
+    assert p.mtp in indirici.sil(i.anahtar)["silindi"]
+    assert not (klasor / "models" / p.mtp).exists()
+
+
+def test_eski_kayit_mtp_alanisiz_yuklenir(tmp_path):
+    kayit = mm.ModelKaydi(tmp_path)
+    kayit.ekle(
+        {
+            "anahtar": "eski-x",
+            "ad": "Eski",
+            "dosya": "x.gguf",
+            "mmproj": "",
+            "ram_gb": 1.0,
+            "ses": False,
+            "aciklama": "",
+        }
+    )
+    try:
+        assert MODELLER["eski-x"].mtp == ""
+    finally:
+        MODELLER.pop("eski-x", None)

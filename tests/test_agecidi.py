@@ -61,6 +61,7 @@ async def test_kok_surum_etiketler_ve_show(gi):
     assert v["version"] == ag.OLLAMA_SURUMU and "kairo" in v
     adlar = [m["name"] for m in (await gi.get("/api/tags")).json()["models"]]
     assert adlar == [
+        "gemma4-e4b:latest",
         "deepseek-heretic:latest",
         "gemma4-12b-heretic:latest",
         "gemma4-e4b-heretic:latest",
@@ -170,7 +171,7 @@ async def test_generate_akissiz_ve_akisli(gi, sunucu):
 
 async def test_openai_uclari(gi, sunucu):
     v = (await gi.get("/v1/models")).json()
-    assert [m["id"] for m in v["data"]][0] == "deepseek-heretic" and "vision" in v["data"][0][
+    assert [m["id"] for m in v["data"]][0] == "gemma4-e4b" and "vision" in v["data"][0][
         "yetenekler"
     ]
     r = await gi.post(
@@ -186,7 +187,7 @@ async def test_openai_uclari(gi, sunucu):
     }
     r = await gi.post("/v1/chat/completions", json=govde)
     assert r.text.rstrip().endswith("data: [DONE]") and '"content"' in r.text
-    assert sunucu.istekler[-1]["model"] == "deepseek-heretic"  # model verilmedi: secili model
+    assert sunucu.istekler[-1]["model"] == "gemma4-e4b"  # model verilmedi: secili model
     assert sunucu.istekler[-1]["chat_template_kwargs"] == {"enable_thinking": True}
     r = await gi.post("/v1/chat/completions", json={"model": "yok", "messages": []})
     assert r.status_code == 404
