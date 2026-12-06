@@ -78,7 +78,7 @@ ARAC_SONUC_KARAKTER = 6000  # tek arac sonucu (~1800 token)
 GECMIS_EK_METIN_KARAKTER = 4000
 PROJE_TALIMAT_KARAKTER = 8000
 # Hafif baglam profili: kucuk yerel modelde (<= HAFIF_RAM_GB) skill/MCP/ek araclar gonderilmez
-HAFIF_RAM_GB = 5.0
+HAFIF_RAM_GB = 6.0  # gemma4-e4b (5.2 GB) dahil kucuk yerel modeller otomatik hafif profile gecer
 HAFIF_PROJE_SINIRI = 1500
 HAFIF_ARACLAR = frozenset({
     "klasor_listele", "dosya_oku", "dosya_ara", "proje_dosya_oku", "proje_listele", "proje_ara",
