@@ -57,6 +57,7 @@ from app.services.talimatlar import TalimatDeposu
 from app.services.yerel_llm import (
     DENGELI_BUTCE,
     DERIN_EK_TOKEN,
+    KESILDI_MESAJI,
     MODELLER,
     OCR_UZUN_KENAR,
     YerelLLM,
@@ -67,6 +68,13 @@ from app.services.yonlendirici import model_sec
 # Baglam butcesi (llama-server -c 8192). Tahminler kasitli olarak comert: tasarsa sunucu hata verir.
 BAGLAM_TOKEN = 8192
 GUVENLIK_TOKEN = 400
+DURDURULDU = "Durduruldu."
+DEVAM_YOK = "Devam ettirilecek yarım cevap yok: son mesaj durdurulmuş ya da token sınırına "
+DEVAM_YOK += "takılmış bir cevap olmalı."
+DEVAM_YEREL = "Devam yalnız yerel llama.cpp modellerinde çalışır."
+# Gemma 4: cevap zaten bitmisse model <channel|> yazip bastan baslar; llama-server bunu gizler ve
+# token siniri dolar. Bu durak cevabi orada bitirir (yarim cevapta etkisiz; 2026-12-06 canli).
+DEVAM_DURDUR = ["<channel|>"]
 UZAK_BAGLAM_TAVAN = 131072  # uzak (OpenRouter) modelde sohbet baglaminin ust siniri
 KARAKTER_PER_TOKEN = 3.3  # Turkce olcum (skill bolum 4.7)
 RESIM_TOKEN = 1800  # 1600 px gorsel
@@ -611,6 +619,8 @@ async def cevap_akit(
     dusunme: str | None = None,
     max_tokens: int = 1024,
     sicaklik: float = 0.2,
+    ornekleme: dict | None = None,
+    stop: list[str] | None = None,
     etiket: dict | None = None,
     araclar: list[dict] | None = None,
     isleyiciler: dict[str, Any] | None = None,
@@ -641,7 +651,13 @@ async def cevap_akit(
         tur_metni: list[str] = []
         mesajlar = baglami_darat(mesajlar, baglam_token, rezerv, gonder)
         async for o in llm.akis_olaylari(
-            mesajlar, tools=araclar, dusunme=dusunme, max_tokens=max_tokens, temperature=sicaklik
+            mesajlar,
+            tools=araclar,
+            dusunme=dusunme,
+            max_tokens=max_tokens,
+            temperature=sicaklik,
+            ornekleme=ornekleme,
+            **({"stop": stop} if stop else {}),
         ):
             if o["tur"] == "dusunce":
                 dusunceler.append(o["metin"])
@@ -735,6 +751,17 @@ CIKTI_STILLERI = {
     "yapabilecegi kucuk bir adim birak.",
     "kisa": "Cevap stili: olabildigince kisa yaz; gereksiz aciklama ve tekrar yok.",
 }
+
+
+def devam_edilebilir(m: Mesaj | None) -> bool:
+    """Durdurulmus ya da token sinirina takilmis, metni olan yerel model cevabi."""
+    return bool(
+        m is not None
+        and m.rol == "asistan"
+        and m.metin.strip()
+        and m.hata in (DURDURULDU, KESILDI_MESAJI)
+        and m.model in MODELLER
+    )
 
 
 class SohbetServisi:
@@ -1506,6 +1533,7 @@ class SohbetServisi:
                     dusunme=istek.dusunme,
                     max_tokens=cevap_payi,
                     sicaklik=ayar.sicaklik,
+                    ornekleme=ayar.ornekleme(),
                     araclar=araclar or None,
                     isleyiciler=isleyiciler,
                     # ajan araclari varsa (yaz/komut) cok adimli is: 6 tur yetmiyordu (canli)
@@ -1560,7 +1588,7 @@ class SohbetServisi:
             yield {"tur": "hata", "mesaj": str(e)}
             return
         except (asyncio.CancelledError, GeneratorExit):  # kullanici durdurdu / pencere kapandi
-            asistan.metin, asistan.hata = "".join(yarim), "Durduruldu."
+            asistan.metin, asistan.hata = "".join(yarim), DURDURULDU
             asistan.dusunce = "".join(yarim_dusunce)
             asistan.araclar = yarim_kayitlar()
             self._kaydet(oturum_id, asistan)
@@ -1588,3 +1616,95 @@ class SohbetServisi:
         oturum.mesajlar.append(asistan)
         self.oturumlar.kaydet(oturum)
         return True
+
+    def _devam_kaydet(
+        self, oturum_id: str, mesaj_id: str, ek: str, hata: str, istatistik: dict | None
+    ) -> bool:
+        """Devam metnini ayni asistan mesajinin sonuna ekler. Mesaj/oturum silindiyse False."""
+        try:
+            oturum = self.oturumlar.getir(oturum_id)
+        except Bulunamadi:
+            return False
+        m = next((x for x in oturum.mesajlar if x.id == mesaj_id), None)
+        if m is None:
+            return False
+        m.metin += ek
+        m.hata = hata
+        if istatistik:
+            m.istatistik = istatistik
+        self.oturumlar.kaydet(oturum)
+        return True
+
+    async def devam_et(self, oturum_id: str) -> AsyncIterator[Olay]:
+        """Yarim kalan son cevabi kaldigi yerden surdurur (llama.cpp sohbet sayfasindaki "Devam").
+        Yarim metin son mesaj olarak 'assistant' rolunde gider; llama-server son asistan mesajini
+        kapatmadan tamamlar (prefill). Arac yok, dusunme kapali (cevabin ortasina dusunce girmesin).
+        Yeni metin AYNI mesajin sonuna eklenir; durdurulur ya da kesilirse de eklenir."""
+        async with self._oturum_kilidi(oturum_id):
+            oturum = self.oturumlar.getir(oturum_id)
+            son = oturum.mesajlar[-1] if oturum.mesajlar else None
+            if not devam_edilebilir(son):
+                yarim_uzak = (
+                    son is not None
+                    and son.metin.strip()
+                    and son.hata
+                    in (
+                        DURDURULDU,
+                        KESILDI_MESAJI,
+                    )
+                )
+                raise UygulamaHatasi(DEVAM_YEREL if yarim_uzak else DEVAM_YOK)
+            onceki = list(oturum.mesajlar[:-1])
+        assert son is not None
+        ayar = self.yonetici.ayarlar.oku()
+        yarim: list[str] = []
+
+        async def uret(gonder: Callable[[Olay], None]) -> dict:
+            gonder({"tur": "durum", "metin": f"Model hazirlaniyor: {son.model}"})
+            async with self.yonetici.kullan(son.model) as llm:
+                baglam = await asyncio.to_thread(self.baglam, ayar)
+                sistem = ayar.sistem_istemi.strip()
+                butce = baglam - GUVENLIK_TOKEN - ayar.max_tokens
+                butce -= tahmini_token(son.metin) + tahmini_token(sistem)
+                gecmis, _ = await gecmis_mesajlari(llm, self.ekler, onceki, max(butce, 0), gonder)
+                mesajlar = [{"role": "system", "content": sistem}] if sistem else []
+                mesajlar += gecmis + [{"role": "assistant", "content": son.metin}]
+                gonder({"tur": "durum", "metin": "Devam ediliyor..."})
+                return await cevap_akit(
+                    llm,
+                    mesajlar,
+                    gonder,
+                    dusunme="kapali",
+                    max_tokens=ayar.max_tokens,
+                    sicaklik=ayar.sicaklik,
+                    ornekleme=ayar.ornekleme(),
+                    stop=DEVAM_DURDUR,
+                )
+
+        try:
+            async for olay in kuyruktan_akit(uret):
+                if isinstance(olay, tuple):
+                    sonuc = olay[1]
+                    continue
+                if olay["tur"] == "parca":
+                    yarim.append(olay["metin"])
+                if olay["tur"] in ("durum", "parca", "uyari"):
+                    yield olay
+        except (YerelLLMHatasi, UygulamaHatasi) as e:
+            self._devam_kaydet(oturum_id, son.id, "".join(yarim), str(e), None)
+            yield {"tur": "hata", "mesaj": str(e)}
+            return
+        except (asyncio.CancelledError, GeneratorExit):
+            self._devam_kaydet(oturum_id, son.id, "".join(yarim), DURDURULDU, None)
+            raise
+        # sonuc["metin"] strip edilmis; devamin bastaki boslugu ("kisim" + " devam") korunsun
+        ek = "".join(yarim).rstrip()
+        if not self._devam_kaydet(oturum_id, son.id, ek, "", sonuc["istatistik"]):
+            yield {
+                "tur": "uyari",
+                "kod": "oturum_silindi",
+                "metin": "Sohbet silindiği için devam kaydedilmedi.",
+            }
+            return
+        guncel = next(m for m in self.oturumlar.getir(oturum_id).mesajlar if m.id == son.id)
+        yield {"tur": "bitti", "mesaj": guncel.model_dump()}

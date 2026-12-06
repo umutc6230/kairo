@@ -8,6 +8,18 @@ import { goreceliZaman, gorevDurumlari, oturumDurumu } from "./oturum_durumu.js"
 import { kacir } from "./md.js";
 import { $, $$, api, baglayiciDurumu, bildir, durum, ekAvatar, el, menuAc, modal, onayla, sayi, sor } from "./ortak.js";
 
+const ORNEKLEYICILER = [  // [ayar, etiket, min, max, adim, ipucu]
+  ["top_k", "Top-k", 0, 500, 1, "Her adımda yalnız en olası k kelime arasından seçer. 0 = kapalı."],
+  ["top_p", "Top-p", 0, 1, 0.05, "Olasılığı toplamı p'ye ulaşan kelimeler arasından seçer."],
+  ["min_p", "Min-p", 0, 1, 0.01, "En olası kelimenin bu oranından düşük olasılıklı kelimeleri atar."],
+  ["repeat_penalty", "Tekrar cezası", 0, 3, 0.05, "1'den büyük değer aynı kelimeleri tekrarlamayı azaltır."],
+  ["presence_penalty", "Varlık cezası", -2, 2, 0.1, "Daha önce geçen kelimeye sabit ceza; yeni konulara iter."],
+  ["frequency_penalty", "Sıklık cezası", -2, 2, 0.1, "Kelime ne kadar sık geçtiyse o kadar ceza."],
+  ["dry_multiplier", "DRY çarpanı", 0, 5, 0.1, "Uzun tekrar eden kalıpları cezalandırır (llama.cpp). 0 = kapalı."],
+  ["xtc_probability", "XTC olasılığı", 0, 1, 0.05, "En olası kelimeleri bazen eleyerek yaratıcılığı artırır (llama.cpp)."],
+  ["xtc_threshold", "XTC eşiği", 0, 0.5, 0.01, "XTC'nin eleyeceği kelimeler için olasılık eşiği."],
+];
+
 let yenile = async () => {};
 let modellerSayfasi = () => {};
 export function ayarlarKur(cb, magaza) { yenile = cb; if (magaza) modellerSayfasi = magaza; }
@@ -157,6 +169,10 @@ export function ayarlarAc(sekme = "ai") {
       <div class="ayar-grup"><label>Sistem istemi (isteğe bağlı)</label><textarea class="alan" id="ay-sistem" rows="3" placeholder="Örn: Her zaman Türkçe ve kısa cevap ver.">${kacir(a.sistem_istemi)}</textarea></div>
       <div class="satir"><div class="ayar-grup" style="flex:1"><label>Sıcaklık (${a.sicaklik})</label><input type="range" id="ay-sicaklik" min="0" max="1.5" step="0.1" value="${a.sicaklik}"></div>
         <div class="ayar-grup" style="flex:1"><label>En fazla cevap token</label><input class="alan" id="ay-max" type="number" min="16" max="8192" value="${a.max_tokens}"></div></div>
+      <details class="ay-ornekleme" id="ay-ornekleme"><summary>Gelişmiş örnekleme</summary>
+        <div class="ayar-not">Boş bırakılan değer gönderilmez; modelin kendi varsayılanı geçerli olur. DRY ve XTC yalnız yerel llama.cpp modellerinde, top-k / min-p / tekrar cezası yerel ve OpenRouter'da çalışır; diğer bulut sağlayıcılar yalnız top-p ve varlık/sıklık cezasını alır.</div>
+        <div class="ornekleme-izgara">${ORNEKLEYICILER.map(([k, ad, min, max, adim, ipucu]) => `<div class="ayar-grup"><label for="ay-o-${k}" title="${kacir(ipucu)}">${kacir(ad)}</label><input class="alan" id="ay-o-${k}" data-ornek="${k}" type="number" min="${min}" max="${max}" step="${adim}" placeholder="varsayılan" value="${a[k] ?? ""}"></div>`).join("")}</div>
+        <button class="btn kucuk" id="ay-o-sifirla" type="button">Varsayılanlara dön</button></details>
       <h3 class="ay-bolum" id="ay-b-yerel" data-yerel>Yerel motor (llama.cpp)</h3>
       <div class="ayar-grup" data-yerel><label>Model klasörü</label><input class="alan" id="ay-dizin" value="${kacir(a.llm_dizin)}">
         <div class="ayar-not">llama.cpp\\llama-server.exe ve models\\*.gguf bu klasörde olmalı. ${s.motor_var ? "✓ llama.cpp bulundu" : "✗ llama.cpp bulunamadı"}</div></div>
@@ -988,6 +1004,13 @@ export function ayarlarAc(sekme = "ai") {
   alanKaydet("#ay-oto", "otomatik_baslat");
   alanKaydet("#ay-araclar", "sohbet_araclari");
   alanKaydet("#ay-ag", "ag_acik");
+  $$("[data-ornek]", govde).forEach((g) => {
+    g.onchange = () => kaydet({ [g.dataset.ornek]: g.value === "" ? null : Number(g.value) });
+  });
+  $("#ay-o-sifirla", govde).onclick = async () => {
+    await kaydet(Object.fromEntries(ORNEKLEYICILER.map(([k]) => [k, null])));
+    $$("[data-ornek]", govde).forEach((g) => { g.value = ""; });
+  };
   $("#ay-dikte-bulut", govde).onchange = async (e) => { await kaydet({ dikte_bulut: e.target.checked }); dikteDurumuYenile(); };
   $("#ay-dikte-model", govde).onchange = async (e) => { await kaydet({ dikte_model: e.target.value.trim() }); dikteDurumuYenile(); };
   $("#ay-cli-tam-yetki", govde).onchange = async (e) => {

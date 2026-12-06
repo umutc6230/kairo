@@ -14,6 +14,7 @@ from app.services.depo import json_oku, json_yaz
 from app.services.yerel_llm import (
     DUSUNME_SEVIYELERI,
     MODELLER,
+    ORNEKLEYICILER,
     VARSAYILAN_ADRES,
     VARSAYILAN_MODEL,
 )
@@ -90,6 +91,16 @@ class KullaniciAyarlari(BaseModel):
     sistem_istemi: str = Field(default="", max_length=4000)
     sicaklik: float = Field(default=0.2, ge=0.0, le=2.0)
     max_tokens: int = Field(default=1024, ge=16, le=8192)
+    # Gelismis ornekleme (yerel_llm.ORNEKLEYICILER); None = gonderilmez, model varsayilani
+    top_k: int | None = Field(default=None, ge=0, le=500)
+    top_p: float | None = Field(default=None, ge=0.0, le=1.0)
+    min_p: float | None = Field(default=None, ge=0.0, le=1.0)
+    repeat_penalty: float | None = Field(default=None, ge=0.0, le=3.0)
+    presence_penalty: float | None = Field(default=None, ge=-2.0, le=2.0)
+    frequency_penalty: float | None = Field(default=None, ge=-2.0, le=2.0)
+    dry_multiplier: float | None = Field(default=None, ge=0.0, le=5.0)
+    xtc_probability: float | None = Field(default=None, ge=0.0, le=1.0)
+    xtc_threshold: float | None = Field(default=None, ge=0.0, le=0.5)
     saglayici: Literal["yerel", "openrouter", "ollama", "uyumlu"] = "yerel"
     uyumlu_model: str = Field(default="", max_length=240)  # <saglayici>:<model> (or. groq:x)
     or_model: str = Field(default="", max_length=200)  # OpenRouter model id (or. x/y:free)
@@ -149,6 +160,10 @@ class KullaniciAyarlari(BaseModel):
     konteyner_imaj: str = Field(
         default="python:3.12-slim", pattern=r"^[a-z0-9][a-z0-9._/:@-]{0,199}$"
     )
+
+    def ornekleme(self) -> dict[str, float]:
+        """Ayarlanmis (None olmayan) ornekleyiciler; istek govdesine eklenir."""
+        return {k: v for k in ORNEKLEYICILER if (v := getattr(self, k)) is not None}
 
     @property
     def aktif_model(self) -> str:

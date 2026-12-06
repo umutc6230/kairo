@@ -10,10 +10,13 @@ import platform
 import re
 import subprocess
 import time
+from datetime import UTC, datetime
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
+import httpx
 from fastapi import APIRouter
 
 from app import URUN_ADI
@@ -24,6 +27,7 @@ from app.agent import superajan as sa
 from app.agent.dosyalar import AjanDosyaAraclari, KokKapsami
 from app.agent.policy import Istek, Karar, YanEtki
 from app.agent.tarayici import playwright_var
+from app.agent.web import url_dogrula, yerel_hedef_mi
 from app.agent.workspaces import CalismaAlani, Guven, Mod
 from app.exceptions import UygulamaHatasi, YerelLLMHatasi, YetkiYok
 from app.routers import (
@@ -48,11 +52,74 @@ from app.services.yonlendirici import gunluk_maliyet_usd, maliyet_analitigi
 
 PR_ALANLARI = "number,title,url,state,isDraft,additions,deletions,changedFiles,author,createdAt"
 PR_URL = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/pull/\d+")
+ISSUE_ALANLARI = "number,title,url,state,author,createdAt,labels,comments"
+ISSUE_URL = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/issues/\d+")
+GITHUB_REMOTE = re.compile(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?$")
+ONIZLEME_LINK_MAX_BAYT = 65_536
+ONIZLEME_LINK_ONBELLEK_MAX = 100
+
+
+class _MetaAyikla(HTMLParser):
+    """HTML basligindan yalniz title, og:title, og:description/description ve site_name alir."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._baslikta = False
+        self.baslik = ""
+        self.og: dict[str, str] = {}
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        t = tag.lower()
+        if t == "title":
+            self._baslikta = True
+        elif t == "meta":
+            a = {k.lower(): (v or "").strip() for k, v in attrs}
+            anahtar = (a.get("property") or a.get("name") or "").lower()
+            icerik = a.get("content", "")
+            if icerik and anahtar in ("og:title", "og:description", "description", "og:site_name"):
+                self.og.setdefault(anahtar, icerik)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag.lower() == "title":
+            self._baslikta = False
+
+    def handle_data(self, data: str) -> None:
+        if self._baslikta and len(self.baslik) < 300:
+            self.baslik += data
+
+
+def _html_meta_oku(html: str) -> dict[str, str]:
+    p = _MetaAyikla()
+    with contextlib.suppress(Exception):
+        p.feed(html)
+    baslik = re.sub(r"\s+", " ", p.og.get("og:title") or p.baslik).strip()[:200]
+    aciklama = re.sub(
+        r"\s+", " ", p.og.get("og:description") or p.og.get("description") or ""
+    ).strip()[:280]
+    site = re.sub(r"\s+", " ", p.og.get("og:site_name") or "").strip()[:80]
+    return {"baslik": baslik, "aciklama": aciklama, "site": site}
+
+
+def _git_repo_slug(klasor: str) -> str:
+    """Git origin remote URL'sinden owner/repo cikarir (yoksa bos)."""
+    try:
+        r = subprocess.run(
+            ["git", "-C", klasor, "config", "--get", "remote.origin.url"],
+            capture_output=True,
+            text=True,
+            timeout=3,
+            check=False,
+        )
+        m = GITHUB_REMOTE.search((r.stdout or "").strip())
+        return m.group(1) if m else ""
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
 
 
 def router_olustur(b: Any) -> APIRouter:
     r = APIRouter()
     pr_onbellek: dict[tuple[str, str], tuple[float, dict | None]] = {}
+    link_onbellek: dict[str, tuple[float, dict]] = {}
 
     def _okuyucu() -> AjanDosyaAraclari:
         return AjanDosyaAraclari(KokKapsami(b.sohbet.aktif_alan().izinli_kokler))
@@ -109,6 +176,149 @@ def router_olustur(b: Any) -> APIRouter:
         pr_onbellek[("url", url)] = (time.monotonic(), pr)
         return pr or {}
 
+    @r.get("/api/github/issue")
+    async def github_issue(url: str) -> dict:
+        if not ISSUE_URL.fullmatch(url):
+            raise UygulamaHatasi("Gecersiz issue adresi.")
+        kayit = pr_onbellek.get(("issue", url))
+        if kayit and time.monotonic() - kayit[0] < 120:
+            return kayit[1] or {}
+
+        def _getir() -> dict | None:
+            try:
+                kod, cikti = sa.gh("issue", "view", url, "--json", ISSUE_ALANLARI, sure=15)
+                if kod != 0:
+                    return None
+                veri = json.loads(cikti)
+                if isinstance(veri, dict) and isinstance(veri.get("comments"), list):
+                    veri["commentCount"] = len(veri["comments"])
+                    veri.pop("comments", None)
+                return veri
+            except (UygulamaHatasi, subprocess.TimeoutExpired, OSError, ValueError):
+                return None
+
+        issue = await asyncio.to_thread(_getir)
+        pr_onbellek[("issue", url)] = (time.monotonic(), issue)
+        return issue or {}
+
+    @r.get("/api/onizleme/dosya")
+    async def onizleme_dosya(yol: str) -> dict:
+        ham = (yol or "").strip()
+        if not ham:
+            return {"hata": "Yol bos."}
+        satir_no = 0
+        m = re.match(r"^(.*):(\d+)$", ham)
+        if m and not (len(m.group(1)) == 1 and m.group(1).isalpha()):
+            ham, satir_no = m.group(1), int(m.group(2))
+
+        def _oku() -> dict:
+            okuyucu = _okuyucu()
+            try:
+                p = okuyucu.kapsam.coz(ham)
+            except (UygulamaHatasi, YetkiYok, ValueError, OSError) as e:
+                return {"hata": str(e)}
+            if not p.exists():
+                return {"hata": "Bulunamadi."}
+            try:
+                st = p.stat()
+                guncelleme = datetime.fromtimestamp(st.st_mtime, UTC).isoformat()
+            except OSError:
+                st = None
+                guncelleme = ""
+            if p.is_dir():
+                res = okuyucu.klasor_listele(ham, 1)
+                if "hata" in res:
+                    return {"hata": res["hata"]}
+                ogeler = res.get("ogeler") or []
+                return {
+                    "tur": "klasor",
+                    "ad": p.name or str(p),
+                    "yol": str(p),
+                    "oge_sayisi": len(ogeler),
+                    "ogeler": ogeler[:6],
+                    "guncelleme": guncelleme,
+                }
+            bas = max(1, satir_no - 2) if satir_no else 1
+            res = okuyucu.dosya_oku(ham, bas, 6)
+            if "hata" in res:
+                return {"hata": res["hata"]}
+            icerik = (res.get("icerik") or "")[:480]
+            return {
+                "tur": "dosya",
+                "ad": p.name,
+                "yol": str(p),
+                "uzanti": p.suffix.lstrip(".").upper()[:8],
+                "boyut": st.st_size if st else 0,
+                "satir_sayisi": res.get("toplam_satir") or 0,
+                "satir_baslangic": bas,
+                "satir_hedef": satir_no,
+                "guncelleme": guncelleme,
+                "onizleme": icerik,
+            }
+
+        return await asyncio.to_thread(_oku)
+
+    @r.get("/api/onizleme/link")
+    async def onizleme_link(url: str) -> dict:
+        try:
+            host = url_dogrula(url)
+        except ValueError as e:
+            raise UygulamaHatasi(str(e)) from e
+        u = urlsplit(url.strip())
+        temel = {
+            "url": url.strip(),
+            "host": host,
+            "yol": u.path or "/",
+            "baslik": "",
+            "aciklama": "",
+            "site": host,
+        }
+        if yerel_hedef_mi(host):
+            return temel | {"yerel": True}
+        if not b.ayarlar.oku().ag_acik:
+            return temel | {"ag_kapali": True}
+        kayit = link_onbellek.get(temel["url"])
+        if kayit and time.monotonic() - kayit[0] < 600:
+            return kayit[1]
+
+        sonuc = dict(temel)
+        try:
+            hedef = temel["url"]
+            async with httpx.AsyncClient(
+                timeout=3.5,
+                follow_redirects=False,
+                headers={"User-Agent": "Kairo/0.1 (+preview)"},
+            ) as istemci:
+                for _ in range(3):
+                    h = url_dogrula(hedef)
+                    if yerel_hedef_mi(h):
+                        break
+                    async with istemci.stream("GET", hedef) as y:
+                        if y.status_code in (301, 302, 303, 307, 308) and y.headers.get("location"):
+                            hedef = urljoin(hedef, y.headers["location"])
+                            continue
+                        ct = (y.headers.get("content-type") or "").lower()
+                        if y.status_code < 400 and ("text/html" in ct or "xhtml" in ct):
+                            parcalar = bytearray()
+                            async for chunk in y.aiter_bytes():
+                                parcalar.extend(chunk)
+                                if len(parcalar) >= ONIZLEME_LINK_MAX_BAYT:
+                                    break
+                            meta = _html_meta_oku(parcalar.decode("utf-8", errors="replace"))
+                            if meta["baslik"]:
+                                sonuc["baslik"] = meta["baslik"]
+                            if meta["aciklama"]:
+                                sonuc["aciklama"] = meta["aciklama"]
+                            if meta["site"]:
+                                sonuc["site"] = meta["site"]
+                        break
+        except (httpx.HTTPError, ValueError, OSError):
+            pass
+        if len(link_onbellek) >= ONIZLEME_LINK_ONBELLEK_MAX:
+            link_onbellek.pop(next(iter(link_onbellek)))
+        link_onbellek[temel["url"]] = (time.monotonic(), sonuc)
+        return sonuc
+
     @r.get("/api/proje/degisiklikler")
     async def proje_degisiklikler() -> dict:
         kayit = b.sohbet.ajan_araclari(b.sohbet.aktif_alan())
@@ -118,6 +328,7 @@ def router_olustur(b: Any) -> APIRouter:
         ozet = await asyncio.to_thread(kayit.git.git_ozet) | makine
         if ozet.get("klasor"):
             ozet["worktree"] = (Path(ozet["klasor"]) / ".git").is_file()
+            ozet["repo_slug"] = await asyncio.to_thread(_git_repo_slug, ozet["klasor"])
         if ozet["repo"] and b.ayarlar.oku().ag_acik:
             ozet["pr"] = await asyncio.to_thread(_dal_pr, ozet["klasor"], ozet["dal"])
         return ozet

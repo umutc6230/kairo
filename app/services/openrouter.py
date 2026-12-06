@@ -112,6 +112,16 @@ def onbellek_isaretle(mesajlar: list[dict]) -> list[dict]:
 class OpenRouterLLM(YerelLLM):
     """Sunucu sureci yok; hazirla/durdur bos, govdede llama.cpp'ye ozel alanlar yok."""
 
+    # OpenRouter ornekleyicileri; DRY/XTC yalniz llama.cpp'de
+    ORNEKLEYICI_ADLARI = {
+        "top_k": "top_k",
+        "top_p": "top_p",
+        "min_p": "min_p",
+        "repeat_penalty": "repetition_penalty",
+        "presence_penalty": "presence_penalty",
+        "frequency_penalty": "frequency_penalty",
+    }
+
     def __init__(self, anahtar: str, model: str, *, transport: Any = None, adres: str = OR_ADRES):
         super().__init__(adres=adres, model=model, transport=transport, cokunce_kapat=False)
         if not anahtar:
