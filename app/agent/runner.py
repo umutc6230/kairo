@@ -1191,6 +1191,20 @@ class AgentRunner:
                     continue
                 if not cagrilar:
                     run.mesajlar.append({"role": "assistant", "content": icerik})
+                    if (
+                        run.etkilesimli
+                        and not run.parent
+                        and not run.dal.startswith("is/")
+                        and not run.adimlar
+                        and icerik.strip()
+                    ):
+                        # Etkilesimli sohbette arac gerektirmeyen duz yanit: ikinci LLM turuna
+                        # girmeden ve 'dogrulanmadi' uyarisi basmadan tek turda tamamla.
+                        run.sonuc = Sonuc(ozet=icerik.strip(), kanit=[], dogrulandi=True)
+                        run.durum = RunDurum.basarili
+                        run.hata = ""
+                        self.depo.kaydet(run)
+                        break
                     run.ilerlemesiz += 1
                     if run.ilerlemesiz >= run.butce.max_ilerlemesiz:
                         run.durum = RunDurum.dogrulanmadi
@@ -2028,11 +2042,21 @@ class AgentRunner:
             run.dal.startswith("is/") and not run.parent and not son_degisiklik
         ):  # is emri degisiklik yapmadan bitti
             gecerli = []
-        run.sonuc = Sonuc(ozet=ozet, kanit=gecerli, dogrulandi=bool(gecerli))
-        run.durum = RunDurum.basarili if gecerli else RunDurum.dogrulanmadi
-        if not gecerli and run.dal.startswith("is/") and not run.parent and not son_degisiklik:
+        salt_sohbet = (
+            not gecerli
+            and run.etkilesimli
+            and not run.parent
+            and not run.dal.startswith("is/")
+            and not son_degisiklik
+            and not any(x.arac != "gorevi_bitir" for x in run.adimlar)
+            and bool(ozet.strip())
+        )
+        dogrulandi = bool(gecerli) or salt_sohbet
+        run.sonuc = Sonuc(ozet=ozet, kanit=gecerli, dogrulandi=dogrulandi)
+        run.durum = RunDurum.basarili if dogrulandi else RunDurum.dogrulanmadi
+        if not dogrulandi and run.dal.startswith("is/") and not run.parent and not son_degisiklik:
             run.hata = "Is emri hic dosya degistirmeden bitirildi; sonuc dogrulanmadi."
-        elif not gecerli:
+        elif not dogrulandi:
             run.hata = (
                 "Gecerli arac kaniti gosterilmedi (son degisiklikten sonra basarili bir adim "
                 "gerekir); sonuc dogrulanmadi."
@@ -2042,7 +2066,7 @@ class AgentRunner:
 
 
 async def olay_akisi(
-    depo: RunDeposu, run_id: str, aralik: float = 1.0, mod: str = "tam"
+    depo: RunDeposu, run_id: str, aralik: float = 0.25, mod: str = "tam"
 ) -> AsyncIterator[dict]:
     """SSE kaynagi: durum degistikce ozet ya da artimli delta gonderir; bitince kapanir."""
     son = ""

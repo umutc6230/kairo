@@ -198,6 +198,23 @@ async def test_kanitsiz_bitis_dogrulanmadi(tmp_path, proje) -> None:
     assert run.durum is RunDurum.dogrulanmadi and not run.sonuc.dogrulandi
 
 
+async def test_etkilesimli_salt_sohbet_kanitsiz_basarili(tmp_path, proje) -> None:
+    model = SahteModel([cagri("gorevi_bitir", ozet="Ben Tinsel Alpha.", kanit_adimlari=[])])
+    runner, *_ = kur(tmp_path, proje, model)
+    run = await bitir(runner, (await runner.baslat("sen hangi modelsin", etkilesimli=True)).id)
+    assert run.durum is RunDurum.basarili and run.sonuc.dogrulandi
+    assert not run.hata and "Tinsel Alpha" in run.sonuc.ozet
+
+
+async def test_etkilesimli_duz_metin_tek_turda_biter(tmp_path, proje) -> None:
+    model = SahteModel([{"role": "assistant", "content": "Selam, buradayim."}])
+    runner, *_ = kur(tmp_path, proje, model)
+    run = await bitir(runner, (await runner.baslat("selam", etkilesimli=True)).id)
+    assert run.durum is RunDurum.basarili and run.sonuc.dogrulandi
+    assert run.sonuc.ozet == "Selam, buradayim."
+    assert len(model.gorulen) == 1  # ikinci gorevi_bitir turu atilmaz
+
+
 def test_is_emri_degisikliksiz_bitis_dogrulanmadi(tmp_path, proje) -> None:
     from app.agent.runner import Adim, Run
 
