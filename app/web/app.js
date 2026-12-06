@@ -23,6 +23,7 @@ import { miniHaritaKur } from "./minimap.js";
 import { DURUM_ETIKET, gorevDurumlari, oturumDali, oturumDurumu, oturumKoord, sabitDegistir, sabitler } from "./oturum_durumu.js";
 import { ajanBloklariniCiz, ajanKayitlariniBirlestir, ajanliOturum, akisVar, calisanOturumId, durdur, mesajlariCiz, sohbetKur, sohbetRunlari, yeniSohbetEkrani } from "./sohbet.js";
 import { komutlarKur } from "./komutlar.js";
+import { animasyonlariKur } from "./animasyonlar.js";
 
 const BASLIKLAR = { karsilastir: "Karşılaştır", ocr: "OCR testi", arac: "Araç testi", paket: "Test paketi", eklentiler: "Eklentiler", skiller: "Skill'ler ve talimatlar", modeller: "Modeller", gorevler: "Ajan görevleri", rutinler: "Rutinler", ajanlar: "Ajanlar" };
 const gecmis = [];
@@ -698,6 +699,7 @@ async function baslat() {
   dikteKur();
   modellerKur(hepsiniYenile);
   ollamaKur(hepsiniYenile);
+  animasyonlariKur();
 
   $$(".nav-oge").forEach((n) => {
     n.onclick = () => {

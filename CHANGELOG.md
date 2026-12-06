@@ -3,6 +3,7 @@
 Kairo icin onemli degisiklikler. En yeni en ustte. Tweet'e girmemis kayitlar "Yayinlanmamis" altinda birikir.
 
 ## Yayinlanmamis
+- Sohbet arayüzüne 12 mikro-animasyon eklendi: yaşayan Kairo baykuşu, canlı düşünme küresi ve tok/sn nabız grafiği, dikte dalga görselleştirici, mikro-kutlama parçacıkları, enerji kenarlıklı yazma kutusu, sıvı dolumlu bağlam halkası, yaylı ikon tepkileri, araç satırı tarama ışığı, model vites geçişi, güneş-ay tema morfu ve mıknatıslı öneri çipleri.
 - Resmi Gemma 4 E4B modeli varsayılan yapıldı ve MTP (speculative decoding, `--spec-type draft-mtp`) hızlandırma desteği `yerel_llm`, Model Mağazası ve arayüze eklendi.
 - Sabit/uygulayıcı modelli görevlerde bağlam penceresi aktif model yerine görevin kendi modeline göre hesaplanır; CLI izin köprüsü Codex ve Antigravity CLI sağlayıcılarını da kapsayacak şekilde genişletildi.
 

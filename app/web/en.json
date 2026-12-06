@@ -1973,5 +1973,8 @@
  "ses": "audio",
  "Dosyalarını sil": "Delete files",
  "Ollama'dan sil": "Remove from Ollama",
- "Sohbetleri grupla": "Group chats"
+ "Sohbetleri grupla": "Group chats",
+ "Koyu temaya geç": "Switch to dark theme",
+ "Açık temaya geç": "Switch to light theme",
+ "Tema değiştir": "Toggle theme"
 }
