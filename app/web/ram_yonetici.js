@@ -125,7 +125,7 @@ function ciz(bant, gerekenGb, modelAd) {
 
   const kapatEtiket = kapatiliyor
     ? t("Kapatılıyor…")
-    : (seciliSayi > 0 ? `${t("Seçilenleri kapat")} (${seciliSayi})` : t("Seçilenleri kapat"));
+    : (seciliSayi > 0 ? `${t("Kapat")} (${seciliSayi})` : t("Seçilenleri kapat"));
 
   const govde = acik ? `
     <div class="ram-kart-govde">
@@ -138,12 +138,12 @@ function ciz(bant, gerekenGb, modelAd) {
       </div>` : ""}
     </div>` : "";
 
-  const modelIpucu = modelAd ? `${modelAd} (~${sayi(gerekenGb, 0)} GB)` : `~${sayi(gerekenGb, 0)} GB`;
+  const modelIpucu = modelAd ? `${modelAd} (~${sayi(gerekenGb, 0)} GB ${t("gerekli")})` : `~${sayi(gerekenGb, 0)} GB ${t("gerekli")}`;
 
   bant.innerHTML = `<div class="ram-ust">
       <span class="vurgu sari">${ikon("uyari")}${kacir(t("Bellek az"))}</span>
       <span class="ram-ozet" title="${kacir(modelIpucu)}">
-        <strong>${sayi(bosGb)}</strong> / ${sayi(gerekenGb, 0)} GB ${kacir(t("boş"))}
+        <strong>${sayi(bosGb)}</strong>/${sayi(gerekenGb, 0)} GB
       </span>
       <div class="ram-mini-bar" aria-hidden="true">
         <div class="ram-mini-tahmin${yeterliOlur ? " yesil" : ""}" style="width:${tahminOran}%"></div>
