@@ -3,6 +3,7 @@
 Kairo icin onemli degisiklikler. En yeni en ustte. Tweet'e girmemis kayitlar "Yayinlanmamis" altinda birikir.
 
 ## Yayinlanmamis
+- Sohbetteki tüm tıklanabilir öğeler (GitHub PR ve kısa `PR #no`, GitHub Issue, proje dosya/klasör yolları ve web linkleri) için fareyle üzerine gelince açılan yüzen mini bilgi kartları eklendi.
 
 ## 2026-12-06 (tweet: 2026-12-06)
 - Sohbette "Devam et" düğmesi: durdurulan ya da token sınırına takılan yerel model cevabı kaldığı yerden aynı mesajda sürer (llama.cpp prefill).
