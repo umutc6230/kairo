@@ -3,6 +3,10 @@
 Kairo icin onemli degisiklikler. En yeni en ustte. Tweet'e girmemis kayitlar "Yayinlanmamis" altinda birikir.
 
 ## Yayinlanmamis
+
+## 2026-12-06 (tweet: 2026-12-06)
+- Sohbette "Devam et" düğmesi: durdurulan ya da token sınırına takılan yerel model cevabı kaldığı yerden aynı mesajda sürer (llama.cpp prefill).
+- AI Ayarları'na "Gelişmiş örnekleme": top-k, top-p, min-p, tekrar/varlık/sıklık cezası, DRY ve XTC; boş bırakılan gönderilmez, sağlayıcının desteklediği alanlar gider.
 - Resmi Gemma 4 E4B modeli varsayılan yapıldı ve MTP (speculative decoding, `--spec-type draft-mtp`) hızlandırma desteği `yerel_llm`, Model Mağazası ve arayüze eklendi.
 - Sabit/uygulayıcı modelli görevlerde bağlam penceresi aktif model yerine görevin kendi modeline göre hesaplanır; CLI izin köprüsü Codex ve Antigravity CLI sağlayıcılarını da kapsayacak şekilde genişletildi.
 

@@ -139,6 +139,9 @@ def etiket_ayristir(sayfa: str, model_ad: str) -> list[dict]:
 class OllamaLLM(YerelLLM):
     """Sunucu sureci Ollama'da; govdede llama.cpp alanlari yok, dusunme reasoning_effort ile."""
 
+    # Ollama /v1 yalniz OpenAI alanlarini okur
+    ORNEKLEYICI_ADLARI = {k: k for k in ("top_p", "presence_penalty", "frequency_penalty")}
+
     def __init__(self, kok: str, model: str, dusunur: bool, *, transport: Any = None) -> None:
         super().__init__(adres=f"{kok}/v1", model=model, transport=transport, cokunce_kapat=False)
         self.dusunur = dusunur
