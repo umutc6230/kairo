@@ -18,6 +18,7 @@ from urllib.parse import urljoin, urlsplit
 
 import httpx
 from fastapi import APIRouter
+from pydantic import BaseModel
 
 from app import URUN_ADI
 from app.agent import cli_ajan
@@ -46,6 +47,7 @@ from app.routers import (
 )
 from app.services import masaustu_ayar as mda
 from app.services import sirlar
+from app.services import sistem as sys_servis
 from app.services.sohbet import VARSAYILAN_ALAN_ID
 from app.services.yerel_llm import MODELLER
 from app.services.yonlendirici import gunluk_maliyet_usd, maliyet_analitigi
@@ -57,6 +59,10 @@ ISSUE_URL = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/issues/\d+")
 GITHUB_REMOTE = re.compile(r"github\.com[:/]([\w.-]+/[\w.-]+?)(?:\.git)?$")
 ONIZLEME_LINK_MAX_BAYT = 65_536
 ONIZLEME_LINK_ONBELLEK_MAX = 100
+
+
+class _SurecKapatIstegi(BaseModel):
+    ad: str
 
 
 class _MetaAyikla(HTMLParser):
@@ -150,6 +156,21 @@ def router_olustur(b: Any) -> APIRouter:
             pass
         pr_onbellek[(klasor, dal)] = (time.monotonic(), pr)
         return pr
+
+    @r.get("/api/sistem/ram-uygulamalar")
+    async def sistem_ram_uygulamalar(limit: int = 8) -> dict:
+        bel, uygs = await asyncio.to_thread(
+            lambda: (sys_servis.bellek(), sys_servis.ram_kullanan_uygulamalar(limit))
+        )
+        return {"bellek": bel, "uygulamalar": uygs}
+
+    @r.post("/api/sistem/ram-kapat")
+    async def sistem_ram_kapat(istek: _SurecKapatIstegi) -> dict:
+        kapatildi = await asyncio.to_thread(sys_servis.uygulama_kapat, istek.ad)
+        bel, uygs = await asyncio.to_thread(
+            lambda: (sys_servis.bellek(), sys_servis.ram_kullanan_uygulamalar(8))
+        )
+        return {"kapatildi": kapatildi, "ad": istek.ad, "bellek": bel, "uygulamalar": uygs}
 
     # ---- Review ve GitHub PR karti ----
     @r.get("/api/review/diff")

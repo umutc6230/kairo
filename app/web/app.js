@@ -24,6 +24,7 @@ import { DURUM_ETIKET, gorevDurumlari, oturumDali, oturumDurumu, oturumKoord, sa
 import { ajanBloklariniCiz, ajanKayitlariniBirlestir, ajanliOturum, akisVar, calisanOturumId, durdur, mesajlariCiz, sohbetKur, sohbetRunlari, yeniSohbetEkrani } from "./sohbet.js";
 import { komutlarKur } from "./komutlar.js";
 import { animasyonlariKur } from "./animasyonlar.js";
+import { ramUyarisiGoster, ramUyarisiTemizle } from "./ram_yonetici.js";
 
 const BASLIKLAR = { karsilastir: "Karşılaştır", ocr: "OCR testi", arac: "Araç testi", paket: "Test paketi", eklentiler: "Eklentiler", skiller: "Skill'ler ve talimatlar", modeller: "Modeller", gorevler: "Ajan görevleri", rutinler: "Rutinler", ajanlar: "Ajanlar" };
 const gecmis = [];
@@ -494,8 +495,10 @@ function bantGuncelle() {
   } else if (s.sunucu_acik && !s.bizim_sunucu && s.acik_modeller.length && !s.acik_modeller.includes(a.model)) {
     html = `<span class="vurgu sari">${ikon("uyari")}Başka model açık</span><span>Dışarıda ${kacir(s.acik_modeller.join(", "))} çalışıyor; ${kacir(p?.ad || a.model)} için kapatılmalı.</span><button class="btn kucuk" data-eylem="harici">Kapat</button>`;
   } else if (p && bos != null && s.yuklenen_model !== a.model && bos < p.ram_gb + 1) {
-    html = `<span class="vurgu sari">${ikon("uyari")}Bellek az</span><span>${sayi(bos)} GB boş; ${kacir(p.ad)} ~${sayi(p.ram_gb + 1, 0)} GB istiyor. Oyun, tarayıcı gibi programları kapat.</span>`;
+    ramUyarisiGoster(bant, p, bos);
+    return;
   }
+  ramUyarisiTemizle(bant);
   bant.hidden = !html;
   bant.innerHTML = html;
   bant.querySelectorAll("[data-eylem]").forEach((btn) => {
