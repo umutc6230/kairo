@@ -1308,3 +1308,15 @@ a.sp-satir { text-decoration: none; }
 .editor-baglam-cip .eb-dosya { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .editor-baglam-cip .eb-kapat { background: none; border: 0; color: var(--soluk); cursor: pointer; font-size: 14px; line-height: 1; padding: 0 2px; }
 .editor-baglam-cip .eb-kapat:hover { color: var(--metin); }
+
+/* AI Ayarlari: Gelismis ornekleme */
+.ay-ornekleme { margin: 4px 0 14px; }
+.ay-ornekleme > summary { cursor: pointer; font-weight: 500; padding: 6px 0; }
+.ornekleme-izgara { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 12px; margin: 8px 0 10px; }
+.ornekleme-izgara .ayar-grup { margin: 0; }
+.ornekleme-izgara label { cursor: help; }
+
+/* Sohbet: "Devam et" (yarim kalan cevap) */
+.mesaj-alt .devam { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; }
+.mesaj-alt .devam[hidden] { display: none; }
+.mesaj-alt .devam svg { width: 12px; height: 12px; }

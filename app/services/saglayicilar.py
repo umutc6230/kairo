@@ -91,6 +91,8 @@ def _reasoning_destekli(sid: str, model: str) -> bool:
 class UyumluLLM(YerelLLM):
     """Sunucu sureci yok; govdeye yalniz standart OpenAI alanlari gider."""
 
+    ORNEKLEYICI_ADLARI = {k: k for k in ("top_p", "presence_penalty", "frequency_penalty")}
+
     def __init__(
         self,
         ad: str,

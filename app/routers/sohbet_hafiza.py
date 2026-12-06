@@ -232,6 +232,22 @@ def router_olustur(b: Any) -> APIRouter:
 
         return sse(izlenen())
 
+    @r.post("/api/oturumlar/{oturum_id}/devam")
+    async def devam(oturum_id: str) -> StreamingResponse:
+        b.oturumlar.getir(oturum_id)
+        if oturum_id in akistaki:
+            raise UygulamaHatasi("Bu sohbette bir cevap zaten sürüyor.")
+
+        async def izlenen() -> AsyncIterator[dict]:
+            akistaki.add(oturum_id)
+            try:
+                async for olay in b.sohbet.devam_et(oturum_id):
+                    yield olay
+            finally:
+                akistaki.discard(oturum_id)
+
+        return sse(izlenen())
+
     # ---- Ekler ve dikte ----
     @r.post("/api/ekler")
     async def ek_yukle(dosya: UploadFile) -> dict:
