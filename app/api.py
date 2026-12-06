@@ -512,6 +512,7 @@ def uygulama_olustur(
     ajan.kok = lambda proje_id="": next(iter(gorev_alani(proje_id).kokler), "")
     ajan.paralel_model = lambda: ayarlar.oku().saglayici == "openrouter"
     ajan.uygulayici_model = lambda proje_id="": gorev_alani(proje_id).uygulayici_model
+    ajan.hafif_profil = lambda run: sohbet.hafif_mi(ayarlar.oku(), gorev_alani(run.proje_id))
     ajan.cli_tam_yetki = lambda: ayarlar.oku().cli_tam_yetki
 
     def _ajan_model_denetle(istenen: str, proje_id: str) -> tuple[str, str | None]:
