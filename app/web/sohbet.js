@@ -10,6 +10,7 @@ import { projeDurumu } from "./proje.js";
 import { ikon, ikonlariYerlestir } from "./ikonlar.js";
 import { kacir, md } from "./md.js";
 import { prKartlariKur } from "./pr_kart.js";
+import { ramGonderimBeklet } from "./ram_yonetici.js";
 import { DURUM_ETIKET, gorevDurumlari, oturumDurumu } from "./oturum_durumu.js";
 import { t } from "./i18n.js";
 import { sesliModAcik } from "./dikte.js";
@@ -914,6 +915,10 @@ let gonderKilit = false;
 // ---- gonderme / akis ----
 export async function gonder() {
   if (gonderKilit) return;
+  if (ramGonderimBeklet()) {
+    bildir("Önce yukarıdan bellek aç; yeterli RAM olunca mesajın otomatik gönderilecek.", "bilgi", 3500);
+    return;
+  }
   gonderKilit = true;
   oneriTemizle();
   const girdi = $("#girdi");

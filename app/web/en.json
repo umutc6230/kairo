@@ -2011,5 +2011,17 @@
  "Kelime ne kadar sık geçtiyse o kadar ceza.": "The more often a word appeared, the bigger the penalty.",
  "Uzun tekrar eden kalıpları cezalandırır (llama.cpp). 0 = kapalı.": "Penalizes long repeated sequences (llama.cpp). 0 = off.",
  "En olası kelimeleri bazen eleyerek yaratıcılığı artırır (llama.cpp).": "Sometimes removes the most likely tokens to increase creativity (llama.cpp).",
- "XTC'nin eleyeceği kelimeler için olasılık eşiği.": "Probability threshold for the tokens XTC may remove."
+ "XTC'nin eleyeceği kelimeler için olasılık eşiği.": "Probability threshold for the tokens XTC may remove.",
+ "Bellek yeterli": "Memory ready",
+ "boş": "free",
+ "gerekli": "needed",
+ "Yanıt başlatılıyor…": "Starting response…",
+ "Model artık rahatça çalışabilir.": "The model can now run smoothly.",
+ "istiyor": "requires",
+ "Uygulamaları gör": "Show apps",
+ "süreç": "processes",
+ "Kapatılıyor…": "Closing…",
+ "Kapatılamadı": "Could not close",
+ "Yüksek RAM kullanan kapatılabilir uygulama bulunamadı.": "No closable high-RAM apps found.",
+ "Önce yukarıdan bellek aç; yeterli RAM olunca mesajın otomatik gönderilecek.": "Free up memory above first; your message will send automatically once enough RAM is available."
 }

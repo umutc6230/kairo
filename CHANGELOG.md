@@ -3,6 +3,7 @@
 Kairo icin onemli degisiklikler. En yeni en ustte. Tweet'e girmemis kayitlar "Yayinlanmamis" altinda birikir.
 
 ## Yayinlanmamis
+- Yerel/Hugging Face modellerde "Bellek az" uyarısında en çok RAM kullanan uygulamaları tek tıkla "Kapat" düğmesiyle listeleyen canlı RAM Yöneticisi eklendi; yeterli bellek açılınca bant yeşile dönüp bekleyen yanıtı otomatik başlatır.
 - Ajan görev motoru (`AgentRunner`) artık "Hafif" bağlam profiline uyar; küçük yerel modellerde takım/alt-ajan şemaları ve uzun rapor talimatı düşürülerek 16K bağlam taşması engellenir.
 - Sohbet arayüzüne 12 mikro-animasyon eklendi: yaşayan Kairo baykuşu, canlı düşünme küresi ve tok/sn nabız grafiği, dikte dalga görselleştirici, mikro-kutlama parçacıkları, enerji kenarlıklı yazma kutusu, sıvı dolumlu bağlam halkası, yaylı ikon tepkileri, araç satırı tarama ışığı, model vites geçişi, güneş-ay tema morfu ve mıknatıslı öneri çipleri.
 - Sohbetteki tüm tıklanabilir öğeler (GitHub PR ve kısa `PR #no`, GitHub Issue, proje dosya/klasör yolları ve web linkleri) için fareyle üzerine gelince açılan yüzen mini bilgi kartları eklendi.
