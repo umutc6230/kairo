@@ -3,6 +3,7 @@
 Kairo icin onemli degisiklikler. En yeni en ustte. Tweet'e girmemis kayitlar "Yayinlanmamis" altinda birikir.
 
 ## Yayinlanmamis
+- Sohbetteki tüm tıklanabilir öğeler (GitHub PR ve kısa `PR #no`, GitHub Issue, proje dosya/klasör yolları ve web linkleri) için fareyle üzerine gelince açılan yüzen mini bilgi kartları eklendi.
 - Resmi Gemma 4 E4B modeli varsayılan yapıldı ve MTP (speculative decoding, `--spec-type draft-mtp`) hızlandırma desteği `yerel_llm`, Model Mağazası ve arayüze eklendi.
 - Sabit/uygulayıcı modelli görevlerde bağlam penceresi aktif model yerine görevin kendi modeline göre hesaplanır; CLI izin köprüsü Codex ve Antigravity CLI sağlayıcılarını da kapsayacak şekilde genişletildi.
 

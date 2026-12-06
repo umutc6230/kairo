@@ -1973,5 +1973,15 @@
  "ses": "audio",
  "Dosyalarını sil": "Delete files",
  "Ollama'dan sil": "Remove from Ollama",
- "Sohbetleri grupla": "Group chats"
+ "Sohbetleri grupla": "Group chats",
+ "dosya": "files",
+ "yorum": "comments",
+ "öğe": "items",
+ "satır": "lines",
+ "dk önce": "m ago",
+ "sa önce": "h ago",
+ "gün önce": "d ago",
+ "Açmak için tıkla": "Click to open",
+ "Önizleme alınamadı.": "Preview unavailable.",
+ "Ağ erişimi kapalı; yalnız adres gösteriliyor.": "Network access is off; showing URL only."
 }

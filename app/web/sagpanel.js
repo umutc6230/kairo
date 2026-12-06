@@ -385,6 +385,7 @@ async function degisikliklerYenile() {
   if (!kap || $("#sag-panel").hidden) return;
   try {
     const d = await api("/api/proje/degisiklikler");
+    durum.projeRepo = d.repo_slug || "";
     if (d.bilgisayar) {
       $("#sp-bilgisayar").textContent = d.bilgisayar;
       $("#kul-ad").textContent = d.bilgisayar; // kenar alti: yuklu oldugu PC adi

@@ -1210,8 +1210,31 @@ a.sp-satir { text-decoration: none; }
 .pr-kart-alt b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .pr-sayilar { display: flex; gap: 6px; flex-shrink: 0; font-size: 12px; }
 .pr-sayilar > span { padding: 2px 8px; border-radius: 6px; background: var(--yuzey2); }
-.pr-fark .arti { color: var(--yesil); }
-.pr-fark .eksi { color: var(--kirmizi); }
+.pr-fark .arti, .hk-fark .arti { color: var(--yesil); font-weight: 500; }
+.pr-fark .eksi, .hk-fark .eksi { color: var(--kirmizi); font-weight: 500; }
+.issue-cip { display: inline-flex; align-items: center; gap: 4px; vertical-align: bottom; }
+.issue-cip .issue-nokta { color: var(--yesil); font-size: 10px; }
+
+/* evrensel hover mini bilgi karti (PR, Issue, dosya/klasor, web linki) */
+.hover-kart { position: fixed; z-index: 70; width: min(380px, calc(100vw - 24px)); padding: 14px 16px; border-radius: 14px; background: var(--yuzey); border: 1px solid var(--cizgi2); box-shadow: 0 14px 38px rgba(0, 0, 0, .42); color: var(--metin); font-size: 13.5px; line-height: 1.45; display: flex; flex-direction: column; gap: 6px; animation: belir .1s; pointer-events: auto; }
+:root[data-tema="acik"] .hover-kart { box-shadow: 0 12px 32px rgba(0, 0, 0, .14); }
+.hover-kart[hidden] { display: none; }
+.hk-yukleniyor { color: var(--soluk); font-size: 13px; padding: 2px 0; }
+.hk-baslik { display: flex; align-items: center; gap: 7px; font-weight: 600; font-size: 14.5px; color: var(--metin); line-height: 1.35; overflow-wrap: anywhere; }
+.hk-baslik svg { width: 16px; height: 16px; flex-shrink: 0; color: var(--soluk); }
+.hk-baslik span:first-of-type { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.hk-alt { font-size: 12.5px; color: var(--soluk); }
+.hk-site { display: flex; align-items: center; gap: 5px; }
+.hk-site svg { width: 13px; height: 13px; flex-shrink: 0; }
+.hk-yol { font-family: var(--mono); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hk-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; font-size: 12.5px; color: var(--soluk); }
+.hk-yazar { display: inline-flex; align-items: center; gap: 5px; color: var(--metin); }
+.hk-avatar { width: 17px; height: 17px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+.hk-nokta { opacity: .6; }
+.hk-etiketler { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.hk-aciklama { font-size: 13px; color: var(--soluk); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hk-kod { margin: 4px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--kod); border: 1px solid var(--cizgi); font: 12px/1.45 var(--mono); color: var(--metin); max-height: 152px; overflow: hidden; white-space: pre-wrap; word-break: break-all; }
+.hk-ipucu { font-size: 11.5px; color: var(--cok-soluk); margin-top: 2px; }
 
 /* sohbette tek kaydirma gostergesi: soldaki mesaj haritasi; yerel cubuk gizli (kaydirma calisir) */
 #mesajlar { scrollbar-width: none; }
