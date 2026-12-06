@@ -125,6 +125,20 @@ VARSAYILAN_DUSUNME: Dusunme = "kapali"
 DENGELI_BUTCE = 1024  # dusunme token siniri (thinking_budget_tokens)
 DERIN_EK_TOKEN = 4096  # derin modda cevap + dusunce icin max_tokens'a eklenen pay
 ZAMAN_ASIMI_SN = {"kapali": 300.0, "dengeli": 600.0, "derin": 1800.0}
+# --- Ornekleyiciler (llama.cpp sohbet sayfasindaki "Sampling & Penalties") ----------------
+# Ayarda None olan gonderilmez: sunucu/model varsayilani gecerli kalir. Her saglayici yalniz
+# destekledigini alir (ORNEKLEYICI_ADLARI); bilinmeyen alan bazi bulut API'lerinde 400 dondurur.
+ORNEKLEYICILER: tuple[str, ...] = (
+    "top_k",
+    "top_p",
+    "min_p",
+    "repeat_penalty",
+    "presence_penalty",
+    "frequency_penalty",
+    "dry_multiplier",
+    "xtc_probability",
+    "xtc_threshold",
+)
 DUSUNME_SECENEKLERI = [  # AI Ayarlari ekrani icin hazir metinler
     {
         "deger": "kapali",
@@ -360,6 +374,9 @@ Ilerleme = Callable[[int, int], Any]  # (tamamlanan, toplam) -> UI ilerleme cubu
 
 
 class YerelLLM:
+    # ornekleyici ayar adi -> istek govdesindeki ad (llama-server hepsini ayni adla alir)
+    ORNEKLEYICI_ADLARI: dict[str, str] = {k: k for k in ORNEKLEYICILER}
+
     def __init__(
         self,
         adres: str = VARSAYILAN_ADRES,
@@ -565,6 +582,9 @@ class YerelLLM:
             "max_tokens": max_tokens,
             "chat_template_kwargs": {"enable_thinking": seviye != "kapali"},
         }
+        for ad, deger in (ek.pop("ornekleme", None) or {}).items():
+            if deger is not None and ad in self.ORNEKLEYICI_ADLARI:
+                govde[self.ORNEKLEYICI_ADLARI[ad]] = deger
         if seviye == "dengeli":
             govde["thinking_budget_tokens"] = DENGELI_BUTCE
             govde["max_tokens"] = max_tokens + DENGELI_BUTCE

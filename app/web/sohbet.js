@@ -551,7 +551,7 @@ function asistanMesaji() {
     <div class="govde-metin md"></div>
     <div class="uyarilar"></div>
     <div class="canli-alt" hidden><span class="nokta3" aria-hidden="true"><i></i><i></i><i></i></span><span class="canli-sure"></span></div>
-    <div class="mesaj-alt" hidden><button class="ikon-btn kopya" title="Kopyala" aria-label="Kopyala" data-ikon="kopyala"></button><button class="ikon-btn dallan" title="Buradan yeni sohbete dallan" aria-label="Buradan dallan" data-ikon="dal" hidden></button><button class="ikon-btn sabitle" title="Sabitle" aria-label="Sabitle" aria-pressed="false" data-ikon="raptiye" hidden></button><button class="ikon-btn sesli-oku" title="Sesli oku" aria-label="Sesli oku" aria-pressed="false" data-ikon="hoparlor"></button><span class="mesaj-saat soluk"></span><span class="istat istat-cipleri"></span></div>
+    <div class="mesaj-alt" hidden><button class="ikon-btn kopya" title="Kopyala" aria-label="Kopyala" data-ikon="kopyala"></button><button class="ikon-btn dallan" title="Buradan yeni sohbete dallan" aria-label="Buradan dallan" data-ikon="dal" hidden></button><button class="ikon-btn sabitle" title="Sabitle" aria-label="Sabitle" aria-pressed="false" data-ikon="raptiye" hidden></button><button class="ikon-btn sesli-oku" title="Sesli oku" aria-label="Sesli oku" aria-pressed="false" data-ikon="hoparlor"></button><button class="btn kucuk devam" title="Yarım kalan cevabı kaldığı yerden sürdür" hidden><span data-ikon="oynat"></span>Devam et</button><span class="mesaj-saat soluk"></span><span class="istat istat-cipleri"></span></div>
   </div>`);
   const dusunceKutu = d.querySelector(".dusunce");
   d.querySelector(".baykus-kap").innerHTML = ikon("logo");
@@ -765,6 +765,10 @@ function asistanMesaji() {
         alt.querySelector(".dallan").hidden = false;
         alt.querySelector(".sabitle").hidden = false;
         mesajDugmeleri(d, m);
+        const dv = alt.querySelector(".devam");
+        dv.dataset.uygun = devamUygun(m) ? "1" : "";
+        dv.onclick = () => devamEt(d, m);
+        devamGuncelle();
       }
       sesliOkuBagla(alt.querySelector(".sesli-oku"), () => d.querySelector(".govde-metin").textContent);
     },
@@ -843,7 +847,52 @@ export function mesajlariCiz(oturum) {
   };
   dahaEski();
   ikonlariYerlestir(s);
+  devamGuncelle();
   sonaKaydir(true);
+}
+
+// ---- "Devam et" (llama.cpp sohbet sayfasindaki Continue) ----
+// Durdurulan ya da token sinirina takilan yerel model cevabi kaldigi yerden surer; yeni metin
+// ayni mesajin sonuna eklenir (sunucu: POST /api/oturumlar/{id}/devam).
+const YARIM_HATALAR = ["Durduruldu.", "Cevap token sinirina takildi; max_tokens artirin ya da dusunmeyi azaltin."];
+function devamUygun(m) {
+  return !!(m?.id && (m.metin || "").trim() && YARIM_HATALAR.includes(m.hata) && modelProfil(m.model));
+}
+function devamGuncelle() {
+  const hepsi = $$("#mesajlar .mesaj.asistan .devam");
+  hepsi.forEach((b, i) => { b.hidden = !(b.dataset.uygun && i === hepsi.length - 1 && !akisVar()); });
+}
+async function devamEt(eskiEl, m) {
+  const oturumId = durum.oturumId;
+  if (!oturumId || akisVar()) { bildir("Cevap sürerken devam edilemez.", "hata"); return; }
+  const yanit = asistanMesaji();
+  yanit.parcaEkle(m.metin);
+  eskiEl.replaceWith(yanit.el);
+  ikonlariYerlestir(yanit.el);
+  yanit.canliBaslat(m.model);
+  akisKontrol = new AbortController();
+  calisanOturumId = oturumId;
+  gonderDurumu();
+  let bitti = false;
+  try {
+    for await (const o of sseOku(`/api/oturumlar/${oturumId}/devam`, {}, akisKontrol.signal)) {
+      if (durum.oturumId !== oturumId) continue;
+      if (o.tur === "parca") { yanit.parcaEkle(o.metin); sonaKaydir(); }
+      else if (o.tur === "uyari") yanit.uyari(o.metin);
+      else if (o.tur === "hata") yanit.hata(o.mesaj);
+      else if (o.tur === "bitti") { yanit.bitir(o.mesaj.istatistik, o.mesaj.zaman, o.mesaj); bitti = true; }
+    }
+  } catch (e) {
+    yanit.hata(e.name === "AbortError" ? "Durduruldu." : e.message);
+  } finally {
+    clearInterval(yanit.sayac);
+    akisKontrol = null;
+    calisanOturumId = null;
+    gonderDurumu();
+    // durdurma/hata: sunucunun kaydettigi hali (yarim metin + yeni dugme) yeniden cizilir
+    if (!bitti && durum.oturumId === oturumId) await geriCagri.oturumAc(oturumId, true);
+    else devamGuncelle();
+  }
 }
 
 export function yeniSohbetEkrani({ girdiyiKoru = false } = {}) {
@@ -950,6 +999,7 @@ export async function gonder() {
   calisanOturumId = oturumId;
   document.querySelector(`.oturum[data-id="${oturumId}"]`)?.classList.add("calisiyor");
   gonderDurumu();
+  devamGuncelle();
   try {
     for await (const o of sseOku(`/api/oturumlar/${oturumId}/mesaj`, { metin, ekler: ekler.map((e) => e.id) }, akisKontrol.signal)) {
       if (durum.oturumId !== oturumId) continue; // kullanici baska sohbete gecti
