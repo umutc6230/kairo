@@ -3,6 +3,11 @@
 Kairo icin onemli degisiklikler. En yeni en ustte. Tweet'e girmemis kayitlar "Yayinlanmamis" altinda birikir.
 
 ## Yayinlanmamis
+- RAM yöneticisi normal kapatma ve ayrı zorlama onayı kullanıyor. Yalnızca gönderilmiş ve değişmemiş taslaklar iptal edilebilir kuyrukta bekliyor.
+- Sohbet ve ajan harcamaları ortak SQLite kaydından hesaplanıyor. Kopyalama ve silme bütçeyi değiştirmiyor.
+- Ayarlara gizlilik, model denetimi, isteğe bağlı otomatik sohbet yedekleri ve kopya olarak geri yükleme eklendi.
+- Ajan sonuç rozetleri düzeltildi, değişiklik geçmişi ve yanıt performansı ayrıntıları eklendi. Sohbet listesinin gereksiz disk okumaları azaltıldı.
+- Ürün sahibi profil bağlantıları güncellendi.
 - Etkileşimli ajan sohbetlerinde araç/dosya değişikliği gerektirmeyen düz soru-cevaplarda çıkan "Not verified / Gecerli arac kaniti gosterilmedi" uyarısı kaldırıldı, düz metin yanıtların ikinci LLM turuna girmeden tek turda bitmesi ve olay akışının 4 kat daha hızlı (0.25 sn) güncellenmesi sağlandı; sohbet mini haritasının sol kenarda mesaj metniyle üst üste binmesi giderildi.
 - Canlı RAM Yöneticisi kompakt açılır kart tasarımına dönüştürüldü: varsayılan olarak tek satırlık özet şerit görünür, açıldığında çalışan uygulamalar 2 sütunlu kompakt ızgarada onay kutularıyla seçilip tek tıkla toplu kapatılır ve tahmini RAM kazanımı canlı çubukta gösterilir.
 - "Görevi iptal et" onay penceresindeki çift "Cancel" düğmesi ("Keep running" / "Stop task", Türkçe "Çalışmaya devam et" / "Görevi durdur") ve alt durum çubuğunda proje/izin etiketinin kesilip sunucu göstergesiyle çakışması düzeltildi.

@@ -46,7 +46,10 @@ def router_olustur(b: Any) -> APIRouter:
 
     @r.get("/api/oturumlar")
     async def oturum_liste(q: str = "") -> list[dict]:
-        return [{**o, "akista": o["id"] in akistaki} for o in b.oturumlar.liste(q)]
+        return [
+            {**o, "akista": o["id"] in akistaki}
+            for o in await asyncio.to_thread(b.oturumlar.liste, q)
+        ]
 
     @r.post("/api/oturumlar")
     async def oturum_yeni() -> dict:

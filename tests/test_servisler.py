@@ -228,7 +228,7 @@ def test_main_argumanlar_ve_pencere(capsys):
     with pytest.raises(SystemExit):
         arg_ayristir(["--version"])
     cikti = capsys.readouterr().out
-    assert "Umut" in cikti and "github.com/umutc6230" in cikti
+    assert "Umut" in cikti and "github.com/palamut62" in cikti
     assert arg_ayristir(["--tarayici", "--port", "9"]).port == 9
     assert 0 < bos_port() < 65536
 

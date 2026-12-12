@@ -71,8 +71,12 @@ def baslik_uret(metin: str) -> str:
 
 class OturumDeposu:
     def __init__(self, veri_dizini: Path) -> None:
+        self._ozetler: dict[Path, tuple[tuple[int, int], dict]] = {}
         self.dizin = veri_dizini / "oturumlar"
         self.dizin.mkdir(parents=True, exist_ok=True)
+        from app.services.harcama import Harcamalar
+
+        self.harcamalar = Harcamalar(self.dizin, "oturumlar", self.getir)
 
     def _yol(self, oturum_id: str) -> Path:
         if not re.fullmatch(r"[0-9a-f]{6,32}", oturum_id):
@@ -91,6 +95,8 @@ class OturumDeposu:
     def kaydet(self, oturum: Oturum) -> Oturum:
         oturum.guncelleme = simdi()
         json_yaz(self._yol(oturum.id), oturum.model_dump())
+        self._ozetler.pop(self._yol(oturum.id), None)
+        self.harcamalar.sohbet(oturum)
         return oturum
 
     def sil(self, oturum_id: str) -> None:
@@ -98,6 +104,7 @@ class OturumDeposu:
         if not yol.exists():
             raise Bulunamadi("Sohbet bulunamadi.")
         yol.unlink()
+        self._ozetler.pop(yol, None)
 
     def catal(self, oturum_id: str, mesaj_id: str = "") -> Oturum:
         """Ayni gecmisle YENI oturum (fork); asil oturum degismez. mesaj_id verilirse o mesaja
@@ -194,6 +201,15 @@ class OturumDeposu:
         aranan = arama.strip().lower()
         sonuc = []
         for yol in self.dizin.glob("*.json"):
+            try:
+                stat = yol.stat()
+            except FileNotFoundError:
+                continue
+            imza = (stat.st_mtime_ns, stat.st_size)
+            once = self._ozetler.get(yol)
+            if not aranan and once and once[0] == imza:
+                sonuc.append(once[1].copy())
+                continue
             ham = json_oku(yol)
             if not ham:
                 continue
@@ -220,4 +236,5 @@ class OturumDeposu:
                     "alan": ham.get("alan", ""),
                 }
             )
+            self._ozetler[yol] = (imza, sonuc[-1].copy())
         return sorted(sonuc, key=lambda o: o["guncelleme"], reverse=True)

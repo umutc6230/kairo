@@ -1,27 +1,24 @@
 // Canli RAM Yoneticisi: yerel/HF modellerde "Bellek az" uyarisini kompakt kart olarak gosterir;
 // acilir listeden checkbox ile birden fazla uygulama secip tek tikla kapatmayi saglar.
 // Yeterli RAM acilinca yesile donup bekleyen yaniti otomatik baslatir.
-import { $, api, bildir, durum, sayi } from "./ortak.js";
+import { $, api, bildir, onayla, durum, sayi } from "./ortak.js";
 import { kacir } from "./md.js";
 import { ikon } from "./ikonlar.js";
 import { t } from "./i18n.js";
 
 let acik = false; // varsayilan kompakt kapali serit; tiklayinca veya gonderim bekletilince acilir
-let izleyici = 0;
+let nesil = 0;
+let sorgu = false;
 let hazirZamanlayici = 0;
 let sonGereken = 0;
 let sonModelAd = "";
-let bekleyenBaslat = false;
+let kuyruk = null;
 let kapatiliyor = false;
 let sonVeri = { bellek: null, uygulamalar: [] };
 const secililer = new Set();
 
 function ramMetin(mb) {
   return mb >= 1024 ? `${sayi(mb / 1024, 1)} GB` : `${Math.round(mb)} MB`;
-}
-
-function izleyiciDurdur() {
-  if (izleyici) { clearInterval(izleyici); izleyici = 0; }
 }
 
 function secilileriTemizle() {
@@ -39,49 +36,30 @@ function seciliToplamMb() {
   return toplam;
 }
 
-function otomatikYanitBaslat() {
-  const girdi = $("#girdi");
-  const gonderBtn = $("#btn-gonder");
-  if (girdi && girdi.value.trim() && gonderBtn && !gonderBtn.disabled && !gonderBtn.classList.contains("durdur")) {
-    gonderBtn.click();
-    return true;
-  }
-  // Bekleyen mesaj yoksa ama son asistan cevabi basarisizsa "Tekrar dene" dugmesini tetikle
-  const tekrar = [...document.querySelectorAll("#mesajlar .gorev-kart button, #mesajlar .mesaj-alt .tekrar")].at(-1);
-  if (bekleyenBaslat && tekrar) {
-    tekrar.click();
-    return true;
-  }
-  return false;
+function iptal() {
+  kuyruk = null;
+  $("#ram-iptal")?.remove();
+  $("#girdi")?.removeEventListener("input", iptal);
 }
 
-function yesilHazirGoster(bant, bosGb, gerekenGb) {
-  izleyiciDurdur();
+function yesilHazirGoster(bant, bosGb) {
+  nesil++;
   clearTimeout(hazirZamanlayici);
   secililer.clear();
   acik = false;
   bant.hidden = false;
   bant.classList.add("ram-bant", "ram-hazir");
   bant.classList.remove("ram-acik");
-  const baslatilacak = Boolean($("#girdi")?.value?.trim()) || bekleyenBaslat;
-  bant.innerHTML = `<div class="ram-ust">
-    <span class="vurgu yesil">${ikon("tik")}${kacir(t("Bellek yeterli"))}</span>
-    <span class="ram-ozet">${sayi(bosGb)} / ${sayi(gerekenGb, 0)} GB · ${kacir(t(baslatilacak ? "Yanıt başlatılıyor…" : "Model artık rahatça çalışabilir."))}</span>
-  </div>
-  <div class="ram-bar"><div class="ram-bar-dolu yesil" style="width:100%"></div></div>`;
+  bant.innerHTML = `<div class="ram-ust" role="status">${ikon("tik")}${kacir(t("Bellek yeterli"))}</div>`;
   if (durum.sunucu?.bellek) durum.sunucu.bellek.bos_gb = bosGb;
-  if (baslatilacak) {
-    hazirZamanlayici = setTimeout(() => {
-      bekleyenBaslat = false;
-      const basladi = otomatikYanitBaslat();
-      setTimeout(() => { bant.classList.remove("ram-hazir", "ram-bant"); bant.hidden = true; }, basladi ? 1600 : 3200);
-    }, 650);
-  } else {
-    hazirZamanlayici = setTimeout(() => {
-      bant.classList.remove("ram-hazir", "ram-bant");
-      bant.hidden = true;
-    }, 3500);
-  }
+  const is = kuyruk;
+  iptal();
+  hazirZamanlayici = setTimeout(() => {
+    bant.classList.remove("ram-hazir", "ram-bant");
+    bant.hidden = true;
+  }, 1600);
+  if (is && is.imza === is.oku() && !document.hidden) is.gonder();
+  else if (is) bildir(t("Gönderim iptal edildi. Taslağını kontrol et."), "bilgi");
 }
 
 function ciz(bant, gerekenGb, modelAd) {
@@ -140,6 +118,8 @@ function ciz(bant, gerekenGb, modelAd) {
 
   const modelIpucu = modelAd ? `${modelAd} (~${sayi(gerekenGb, 0)} GB ${t("gerekli")})` : `~${sayi(gerekenGb, 0)} GB ${t("gerekli")}`;
 
+  const odak = bant.contains(document.activeElement) ? document.activeElement : null;
+  const kaydir = bant.querySelector(".ram-liste")?.scrollTop || 0;
   bant.innerHTML = `<div class="ram-ust">
       <span class="vurgu sari">${ikon("uyari")}${kacir(t("Bellek az"))}</span>
       <span class="ram-ozet" title="${kacir(modelIpucu)}">
@@ -158,6 +138,10 @@ function ciz(bant, gerekenGb, modelAd) {
       </div>
     </div>${govde}`;
 
+  const liste = bant.querySelector(".ram-liste");
+  if (liste) liste.scrollTop = kaydir;
+  if (odak?.dataset.exe) [...bant.querySelectorAll(".ram-cek")].find(x => x.dataset.exe === odak.dataset.exe)?.focus({preventScroll:true});
+  else if (odak?.matches("[data-ram-ac]")) bant.querySelector("[data-ram-ac]")?.focus();
   bant.querySelector("[data-ram-ac]")?.addEventListener("click", () => {
     acik = !acik;
     ciz(bant, gerekenGb, modelAd);
@@ -175,10 +159,20 @@ function ciz(bant, gerekenGb, modelAd) {
   bant.querySelector(".ram-toplu-kapat")?.addEventListener("click", async () => {
     const hedefler = [...secililer];
     if (!hedefler.length || kapatiliyor) return;
+    const an = nesil;
+    if (!await onayla(t("Uygulamaları kapat"), hedefler.join(", ") + " — " + t("Tüm pencereler için kapatma isteği gönderilecek. Önce çalışmalarını kaydet."), {evet:t("Kapat")})) return;
+    if (an !== nesil) return;
     kapatiliyor = true;
     ciz(bant, gerekenGb, modelAd);
     try {
-      const res = await api("/api/sistem/ram-kapat", { method: "POST", govde: { adlar: hedefler } });
+      const kapat = (adlar, zorla = false) => api("/api/sistem/ram-kapat", { method: "POST", govde: { adlar, zorla } });
+      let res = await kapat(hedefler);
+      if (an !== nesil) return;
+      if (res.basarisizlar?.length && await onayla(t("Zorla kapat?"), res.basarisizlar.join(", ") + " — " + t("Kaydedilmemiş çalışmalar kaybolabilir."), {evet:t("Zorla kapat"), tehlike:true})) {
+        if (an !== nesil) return;
+        res = await kapat(res.basarisizlar, true);
+      }
+      if (an !== nesil) return;
       sonVeri = { bellek: res.bellek, uygulamalar: res.uygulamalar || [] };
       if (durum.sunucu?.bellek && res.bellek) durum.sunucu.bellek = res.bellek;
       for (const ad of res.kapatilanlar || []) secililer.delete(ad);
@@ -189,59 +183,65 @@ function ciz(bant, gerekenGb, modelAd) {
       bildir(e.message, "hata");
     } finally {
       kapatiliyor = false;
-      ciz(bant, gerekenGb, modelAd);
+      if (an === nesil) ciz(bant, gerekenGb, modelAd);
     }
   });
 }
 
 async function yenile(bant, gerekenGb, modelAd) {
-  if (kapatiliyor) return;
+  if (kapatiliyor || sorgu || !acik) return;
+  const an = nesil;
+  sorgu = true;
   try {
     const res = await api("/api/sistem/ram-uygulamalar?limit=8");
-    sonVeri = { bellek: res.bellek, uygulamalar: res.uygulamalar || [] };
-    if (durum.sunucu?.bellek && res.bellek) durum.sunucu.bellek = res.bellek;
-    if (!kapatiliyor) ciz(bant, gerekenGb, modelAd);
-  } catch {
-    // sessiz: ag/oturum gecici hatasi
-  }
+    if (an !== nesil || kapatiliyor || !acik) return;
+    sonVeri = res;
+    ciz(bant, gerekenGb, modelAd);
+  } catch (e) { bildir(e.message, "hata"); }
+  finally { sorgu = false; }
 }
 
 export function ramUyarisiGoster(bant, profil, bosGb) {
   const gerekenGb = (profil?.ram_gb || 4) + 1;
+  if (sonModelAd !== profil.ad || sonGereken !== gerekenGb) ramUyarisiTemizle(bant);
+  if (kuyruk && kuyruk.oku() !== kuyruk.imza) iptal();
   sonGereken = gerekenGb;
-  sonModelAd = profil?.ad || "";
-  if (bant.classList.contains("ram-hazir")) return; // yesil gecis suruyor
-  if (!sonVeri.bellek) sonVeri.bellek = { bos_gb: bosGb };
-  else sonVeri.bellek.bos_gb = bosGb;
-  ciz(bant, gerekenGb, sonModelAd);
+  sonModelAd = profil.ad;
+  sonVeri.bellek = { bos_gb: bosGb };
+  if (bant.classList.contains("ram-hazir")) ramUyarisiTemizle(bant);
+  if (!acik || !bant.classList.contains("ram-bant")) ciz(bant, gerekenGb, sonModelAd);
   yenile(bant, gerekenGb, sonModelAd);
-  if (!izleyici) {
-    izleyici = setInterval(() => {
-      if (bant.hidden || !bant.classList.contains("ram-bant") || bant.classList.contains("ram-hazir")) {
-        izleyiciDurdur();
-        return;
-      }
-      yenile(bant, sonGereken, sonModelAd);
-    }, 3000);
-  }
+}
+
+export function ramHazir(bant, bosGb) {
+  if (!bant.classList.contains("ram-bant")) return false;
+  if (!bant.classList.contains("ram-hazir")) yesilHazirGoster(bant, bosGb);
+  return true;
 }
 
 export function ramUyarisiTemizle(bant) {
-  if (bant?.classList.contains("ram-hazir")) return;
-  izleyiciDurdur();
+  nesil++;
+  clearTimeout(hazirZamanlayici);
+  iptal();
   secililer.clear();
   acik = false;
   bant?.classList.remove("ram-bant", "ram-hazir", "ram-acik");
 }
 
-// Kullanici bellek azken mesaj gondermeye calisirsa karti acar ve RAM yeterli olunca otomatik gonderir
-export function ramGonderimBeklet() {
+export function ramGonderimBeklet(oku, gonder) {
   const bant = $("#uyari-bandi");
-  if (!bant || bant.hidden || !bant.classList.contains("ram-bant") || bant.classList.contains("ram-hazir")) {
-    return false;
-  }
-  bekleyenBaslat = true;
+  if (!bant || bant.hidden || !bant.classList.contains("ram-bant") || bant.classList.contains("ram-hazir")) return false;
+  iptal();
+  kuyruk = { imza: oku(), oku, gonder };
+  const btn = document.createElement("button");
+  btn.id = "ram-iptal";
+  btn.className = "btn kucuk";
+  btn.textContent = t("Bekleyen gönderimi iptal et");
+  btn.onclick = iptal;
+  bant.after(btn);
+  $("#girdi").addEventListener("input", iptal);
   acik = true;
-  if (sonGereken) ciz(bant, sonGereken, sonModelAd);
+  ciz(bant, sonGereken, sonModelAd);
+  yenile(bant, sonGereken, sonModelAd);
   return true;
 }

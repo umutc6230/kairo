@@ -50,3 +50,36 @@ jobs:
           name: test-raporu
           path: rapor/
           retention-days: 14
+
+  storage:
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pydantic==2.12.5 httpx==0.28.1 loguru==0.7.3
+      - name: Check local storage and restore
+        shell: python
+        run: |
+          import sys
+          sys.path.insert(0, ".")
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from app.services.oturumlar import OturumDeposu, Mesaj
+          from app.services.yedek import Yedekler
+          with TemporaryDirectory() as tmp:
+              depo = OturumDeposu(Path(tmp))
+              ot = depo.olustur()
+              ot.mesajlar.append(Mesaj(rol="asistan", istatistik={"maliyet_usd": 1.2}))
+              depo.kaydet(ot)
+              y = Yedekler(depo)
+              y.olustur()
+              depo.sil(ot.id)
+              assert y.isle(y.liste()[0]) == 1
+              assert depo.harcamalar.bugun() == 1.2

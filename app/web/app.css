@@ -1446,3 +1446,9 @@ svg.baykus .bk-goz { transform-origin: 6.5px 3.5px; animation: kairo-baykus-kirp
 .ram-toplu-kapat:disabled { opacity: .45; cursor: not-allowed; }
 .ram-bos { padding: 5px 4px; }
 @media (max-width: 520px) { .ram-mini-bar { display: none; } }
+
+.yanit-olcum summary, .gr-izgara summary { cursor: pointer; font-size: 12px; color: var(--soluk); }
+.yanit-olcum[open] .istat-cipleri { margin-top: 5px; }
+.mesaj-alt:has(.yanit-olcum[open]) { flex-wrap: wrap; }
+#ram-iptal { margin: 0 auto 6px 0; }
+.ram-bant :focus-visible, .yanit-olcum summary:focus-visible, [data-panel="koruma"] :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

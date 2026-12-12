@@ -366,9 +366,18 @@ function beklemeSatiri(r) {
 
 // Claude Code Desktop gibi: sohbette sade akis (adim satirlari, onay kartlari, sonuc);
 // Plan sohbet icinde; baglam, butce ve degisen dosyalar sag panelde.
+function sonucEtiketi(r) {
+  if (r.durum === "basarili" && r.sonuc?.dogrulandi) {
+    if (!r.sonuc.kanit?.length) return "Yanıtlandı";
+    return `<span data-ikon="tik" class="yesil-ikon"></span> Doğrulandı <span class="soluk kucuk">(kanıt: adım ${kacir(r.sonuc.kanit.join(", "))})</span>`;
+  }
+  if (r.durum === "basarisiz") return "Başarısız";
+  if (r.durum === "iptal") return "İptal edildi";
+  return '<span class="rozet sari">Doğrulanmadı</span>';
+}
+
 function sohbetCiz(r) {
   const kap = detayKabi();
-  const basari = r.durum === "basarili" && r.sonuc?.dogrulandi;
   // Claude Code gibi: modelin "ne ve neden" cumlesi, ait oldugu aracin USTUNDE akar
   const aciklamalar = new Set(r.adimlar.map((a) => a.aciklama).filter(Boolean));
   const notlar = [...new Set((r.guncellemeler || []) // ayni izleyici notu iki kez basilmasin
@@ -397,7 +406,7 @@ function sohbetCiz(r) {
     ${etkinlik ? `<div class="ajan-islem"${r.durum === "calisiyor" ? " data-calisiyor" : ""}><span>${kacir(etkinlik.etiket)}</span>${etkinlik.ayrinti ? ` · <span title="${kacir(etkinlik.ayrinti)}">${kacir(etkinlik.ayrinti)}</span>` : ""}</div>` : ""}
     ${bekleyenKartlari(r)}
     ${r.hata ? `<div class="uyari-kutu kucuk">${kacir(r.hata)}</div>` : ""}
-    ${r.sonuc?.ozet ? `<div class="ajan-sonuc ajan-rapor"><div class="rapor-baslik">${basari ? '<span data-ikon="tik" class="yesil-ikon" aria-label="doğrulandı"></span> Tamamlandı' : "Sonuç"}${r.sonuc.kanit?.length ? ` <span class="soluk kucuk">(kanıt: adım ${kacir(r.sonuc.kanit.join(", "))})</span>` : ' <span class="rozet sari" title="Ajan, son dosya değişikliğinden sonra başarılı bir araç adımını kanıt olarak göstermedi. Cevap yanlış demek değil; otomatik kontrol edilmedi demek.">doğrulanmadı</span>'}</div><div class="md">${md(r.sonuc.ozet)}</div>${gorevRaporEylemleri()}</div>` : ""}
+    ${r.sonuc?.ozet ? `<div class="ajan-sonuc ajan-rapor"><div class="rapor-baslik">${sonucEtiketi(r)}</div><div class="md">${md(r.sonuc.ozet)}</div>${gorevRaporEylemleri()}</div>` : ""}
     ${incelemeHtml(r.inceleme)}
     ${r.calisma_koku && r.dal ? `<div class="ajan-izole soluk kucuk">Ayrı dalda çalıştı: <code>${kacir(r.dal)}</code>${worktreeSonucu ? `<div>${worktreeSonucu}</div>` : ["basarili", "dogrulanmadi"].includes(r.durum) ? `
       <div class="satir"><input class="alan" data-entegre-test placeholder="Birleştirmeden önce test komutu (isteğe bağlı)" style="flex:1">
@@ -526,7 +535,7 @@ async function altAjanlariCiz(idler, sagPanel = document.getElementById("sag-pan
 function detayCiz(r) {
   if (kapOverride) { sohbetCiz(r); return; }
   const kap = detayKabi();
-  const basari = r.durum === "basarili" && r.sonuc?.dogrulandi; // ikon yalniz gercek kanittan
+  const basari = r.durum === "basarili" && r.sonuc?.dogrulandi && r.sonuc.kanit?.length; // ikon yalniz gercek kanittan
   const b = r.baglam || {};
   kap.innerHTML = `
     <div class="gr-ust">
@@ -536,9 +545,10 @@ function detayCiz(r) {
     </div>
     ${r.hata ? `<div class="uyari-kutu kucuk">${kacir(r.hata)}</div>` : ""}
     ${bekleyenKartlari(r)}
-    ${r.sonuc?.ozet ? `<div class="kart"><div class="kart-baslik"><b>Sonuç</b>${r.sonuc.kanit?.length ? `<span class="soluk kucuk">kanıt: adım ${kacir(r.sonuc.kanit.join(", "))}</span>` : '<span class="rozet sari">kanıtsız</span>'}</div><div>${kacir(r.sonuc.ozet)}</div></div>` : ""}
+    ${r.sonuc?.ozet ? `<div class="kart"><div class="kart-baslik"><b>Sonuç</b>${sonucEtiketi(r)}</div><div>${kacir(r.sonuc.ozet)}</div></div>` : ""}
     <div class="gr-izgara">
       <div class="kart"><div class="kart-baslik"><b>Adımlar</b><span class="soluk kucuk">${kacir(r.adimlar.length)}</span></div>
+        ${r.adimlar.some(a => a.checkpoint) ? `<details><summary>Değişiklik geçmişi</summary><div class="satir">${r.adimlar.filter(a => a.checkpoint).reverse().map(a => `<button class="btn kucuk" data-diff="${kacir(a.checkpoint)}">#${kacir(a.no)} · ${kacir(a.arac)} · Diff ve geri alma</button>`).join("")}</div></details>` : ""}
         <ol class="adim-liste">${r.adimlar.map(adimSatiri).join("") || '<li class="soluk">Henüz adım yok.</li>'}</ol></div>
       <div class="gr-yan">
         <div class="kart"><div class="kart-baslik"><b>Plan</b></div>

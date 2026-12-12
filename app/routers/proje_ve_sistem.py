@@ -62,6 +62,7 @@ ONIZLEME_LINK_ONBELLEK_MAX = 100
 
 
 class _SurecKapatIstegi(BaseModel):
+    zorla: bool = False
     ad: str = ""
     adlar: list[str] = Field(default_factory=list)
 
@@ -168,7 +169,7 @@ def router_olustur(b: Any) -> APIRouter:
     @r.post("/api/sistem/ram-kapat")
     async def sistem_ram_kapat(istek: _SurecKapatIstegi) -> dict:
         if istek.adlar:
-            sonuc = await asyncio.to_thread(sys_servis.uygulamalari_kapat, istek.adlar)
+            sonuc = await asyncio.to_thread(sys_servis.uygulamalari_kapat, istek.adlar, istek.zorla)
             bel, uygs = await asyncio.to_thread(
                 lambda: (sys_servis.bellek(), sys_servis.ram_kullanan_uygulamalar(8))
             )
@@ -491,6 +492,47 @@ def router_olustur(b: Any) -> APIRouter:
     async def proje_gizli(alan_id: str, istek: GizliProjeIstegi) -> dict:
         return b.projeler.gizli_ayarla(alan_id, istek.gizli_proje).model_dump(mode="json")
 
+    from app.services.yedek import Yedekler
+
+    yedek = Yedekler(b.oturumlar)
+
+    @r.get("/api/sohbet-yedekleri")
+    def yedek_liste() -> list[str]:
+        return yedek.liste()
+
+    @r.post("/api/sohbet-yedekleri")
+    def yedek_al() -> list[str]:
+        yedek.olustur()
+        return yedek.liste()
+
+    @r.post("/api/sohbet-yedekleri/{ad}")
+    def yedek_ac(ad: str) -> dict:
+        return {"adet": yedek.isle(ad)}
+
+    @r.delete("/api/sohbet-yedekleri/{ad}")
+    def yedek_sil(ad: str) -> list[str]:
+        yedek.isle(ad, True)
+        return yedek.liste()
+
+    @r.get("/api/koruma")
+    def koruma() -> dict:
+        from app.services.saglayicilar import ayir
+        from app.services.yonlendirici import bulut_model_mi, model_sec
+
+        a = b.ayarlar.oku()
+        alan = b.sohbet.aktif_alan()
+        hedef = alan.koordinator_model or a.aktif_model
+        model, neden = model_sec(hedef, a, alan, gunluk_maliyet_usd(b.run_deposu, b.oturumlar))
+        return {
+            "model": model,
+            "bulut": bulut_model_mi(model),
+            "uyumlu": ayir(model),
+            "neden": neden,
+            "alan": alan.id,
+            "gizli": alan.gizli_proje,
+            "ag": b.politika.ag_acik(),
+        }
+
     @r.get("/api/maliyet/durum")
     async def maliyet_durum() -> dict:
         bugun = gunluk_maliyet_usd(b.run_deposu, b.oturumlar)
@@ -503,7 +545,7 @@ def router_olustur(b: Any) -> APIRouter:
 
     @r.get("/api/maliyet/analitik")
     async def maliyet_analitik() -> dict:
-        return maliyet_analitigi(b.run_deposu, b.ayarlar.oku())
+        return await asyncio.to_thread(maliyet_analitigi, b.run_deposu, b.ayarlar.oku())
 
     @r.post("/api/projeler/{alan_id}/kok")
     async def proje_kok_ekle(alan_id: str, istek: YolIstegi) -> dict:

@@ -2,7 +2,7 @@
 - Sabit/uygulayici model baglam penceresi (runner._baglam)
 - Ic ice git deposu ve surucu sertlestirmesi (kum.git_komut_sertlestir)
 - Codex ve Antigravity CLI izin koprusu (cc_izin + cli_ajan)
-- Gunluk maliyet mtime onbellegi (yonlendirici.gunluk_maliyet_usd)
+- Gunluk maliyet indeksi (yonlendirici.gunluk_maliyet_usd)
 - Router modulerlestirmesi sonrasi API uc sayisi dogrulamasi
 """
 
@@ -19,7 +19,7 @@ from app.agent.policy import YanEtki
 from app.agent.runner import AgentRunner, Run, RunDeposu
 from app.agent.yetenek import ModelYetenegi
 from app.services.oturumlar import Mesaj, OturumDeposu
-from app.services.yonlendirici import _GUNLUK_ONBELLEK, gunluk_maliyet_usd
+from app.services.yonlendirici import gunluk_maliyet_usd
 
 
 def _yet(model: str, saglayici: str, baglam: int) -> ModelYetenegi:
@@ -110,8 +110,7 @@ def test_cli_izin_koprusu_codex_ve_antigravity(tmp_path: Path, monkeypatch) -> N
     assert "cc_izin" in hooks[-1]["hooks"][0]["command"]
 
 
-def test_gunluk_maliyet_onbellegi_degisince_yenilenir(tmp_path: Path, monkeypatch) -> None:
-    _GUNLUK_ONBELLEK.clear()
+def test_gunluk_maliyet_indeksi_json_taramadan_yenilenir(tmp_path: Path, monkeypatch) -> None:
     run_depo = RunDeposu(tmp_path)
     ot_depo = OturumDeposu(tmp_path)
 
@@ -138,12 +137,12 @@ def test_gunluk_maliyet_onbellegi_degisince_yenilenir(tmp_path: Path, monkeypatc
     assert gunluk_maliyet_usd(run_depo, ot_depo) == 0.4
     assert cagri_sayisi == 0
 
-    # Yeni gorev eklenince dizin imzasi degisir ve yeni toplam hesaplanir
+    # Yeni gorev eklenince indeks yeni toplami vermeli
     r2 = Run(hedef="g2")
     r2.kullanim.maliyet_usd = 0.35
     run_depo.kaydet(r2)
     assert gunluk_maliyet_usd(run_depo, ot_depo) == 0.75
-    assert cagri_sayisi == 1
+    assert cagri_sayisi == 0  # SQLite gün indeksi, JSON taraması yok
 
 
 def test_router_modulerlestirme_uc_sayisi(app) -> None:

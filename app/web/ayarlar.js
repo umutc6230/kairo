@@ -1,4 +1,5 @@
 // AI Ayarlari, Hakkinda ve Arama pencereleri.
+import { korumaKur, korumaPanel } from "./koruma.js";
 import { dikteDurumuYenile } from "./dikte.js";
 import { modelSil } from "./modeller.js";
 import { uzantiKomutlariniYukle, uzantiSekmesiKur } from "./uzantilar.js";
@@ -58,7 +59,7 @@ export function ayarlarAc(sekme = "ai") {
   const a = durum.ayarlar;
   const s = durum.sunucu || {};
   const govde = el(`<div class="ayar-pencere">
-    <div class="sekmeler" role="tablist" aria-label="Ayar bölümleri"><button class="sekme" data-sekme="ai">AI Ayarları</button><button class="sekme" data-sekme="hafiza">Hafıza</button><button class="sekme" data-sekme="mcp">Bağlayıcılar</button><button class="sekme" data-sekme="plugin">Plugin'ler</button><button class="sekme" data-sekme="uzanti">Uzantılar</button><button class="sekme" data-sekme="hooks">Hook'lar</button>${EK_SEKMELER}<button class="sekme" data-sekme="hakkinda">Hakkında</button></div>
+    <div class="sekmeler" role="tablist" aria-label="Ayar bölümleri"><button class="sekme" data-sekme="ai">AI Ayarları</button><button class="sekme" data-sekme="hafiza">Hafıza</button><button class="sekme" data-sekme="mcp">Bağlayıcılar</button><button class="sekme" data-sekme="plugin">Plugin'ler</button><button class="sekme" data-sekme="uzanti">Uzantılar</button><button class="sekme" data-sekme="hooks">Hook'lar</button><button class="sekme" data-sekme="koruma">Gizlilik ve yedekler</button>${EK_SEKMELER}<button class="sekme" data-sekme="hakkinda">Hakkında</button></div>
     <div class="modal-govde" data-panel="ai">
       <nav class="ay-atla" aria-label="AI ayar bölümleri"><button type="button" data-atla="ay-b-model">Model</button><button type="button" data-atla="ay-b-dusunme">Düşünme</button><button type="button" data-atla="ay-b-yetki">Yetkiler</button><button type="button" data-atla="ay-b-cevap">Cevap</button><button type="button" data-atla="ay-b-yerel" data-yerel>Yerel motor</button></nav>
       <h3 class="ay-bolum" id="ay-b-model">Model</h3>
@@ -261,12 +262,13 @@ export function ayarlarAc(sekme = "ai") {
       <div id="hk-liste" class="ayar-grup"></div>
     </div>
     ${EK_PANELLER}
+    ${korumaPanel(a)}
     <div class="modal-govde" data-panel="hakkinda" hidden>
       <div class="hakkinda-logo">${ikon("logo")}</div>
       <div><b style="font-size:18px">${kacir(durum.bilgi.urun)}</b> <span class="soluk">sürüm ${kacir(durum.bilgi.surum)}</span></div>
       <p class="soluk" style="margin:0">Bilgisayarındaki sansürsüz yerel modelleri sohbet, OCR, araç çağırma ve karşılaştırma testleriyle denemek için.</p>
       <div>Ürün sahibi: <b>${kacir(durum.bilgi.urun_sahibi)}</b></div>
-      <div class="satir"><a href="${durum.bilgi.x}" target="_blank" rel="noopener">X: @umutc6230</a><a href="${durum.bilgi.github}" target="_blank" rel="noopener">GitHub: umutc6230</a></div>
+      <div class="satir"><a href="${durum.bilgi.x}" target="_blank" rel="noopener">X: @palamut62</a><a href="${durum.bilgi.github}" target="_blank" rel="noopener">GitHub: palamut62</a></div>
       <div class="satir"><button class="btn" id="ay-guncelleme-kontrol">Güncellemeleri denetle</button><span id="ay-guncelleme-sonuc" class="ayar-not"></span></div>
       <div class="ayar-not">Veri klasörü: ${kacir(durum.bilgi.veri_dizini)}</div>
     </div></div>`);
@@ -283,6 +285,7 @@ export function ayarlarAc(sekme = "ai") {
   };
   $$(".sekme", govde).forEach((b) => { b.onclick = () => sekmeAc(b.dataset.sekme); });
   sekmeAc(sekme);
+  korumaKur(govde, kaydet);
   ekSekmeKur(govde, kaydet);
 
   // Ayar aramasi (openbot gibi): eslesmeyen satirlar ve sekmeler gizlenir, ilk eslesen sekme acilir

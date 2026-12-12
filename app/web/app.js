@@ -23,7 +23,7 @@ import { DURUM_ETIKET, gorevDurumlari, oturumDali, oturumDurumu, oturumKoord, sa
 import { ajanBloklariniCiz, ajanKayitlariniBirlestir, ajanliOturum, akisVar, calisanOturumId, durdur, mesajlariCiz, sohbetKur, sohbetRunlari, yeniSohbetEkrani } from "./sohbet.js";
 import { komutlarKur } from "./komutlar.js";
 import { animasyonlariKur } from "./animasyonlar.js";
-import { ramUyarisiGoster, ramUyarisiTemizle } from "./ram_yonetici.js";
+import { ramHazir, ramUyarisiGoster, ramUyarisiTemizle } from "./ram_yonetici.js";
 
 const BASLIKLAR = { karsilastir: "Karşılaştır", ocr: "OCR testi", arac: "Araç testi", paket: "Test paketi", eklentiler: "Eklentiler", skiller: "Skill'ler ve talimatlar", modeller: "Modeller", gorevler: "Ajan görevleri", rutinler: "Rutinler", ajanlar: "Ajanlar" };
 const gecmis = [];
@@ -497,6 +497,7 @@ function bantGuncelle() {
     ramUyarisiGoster(bant, p, bos);
     return;
   }
+  if (!html && !uzakMi() && p && (bos >= p.ram_gb + 1 || s.yuklenen_model === a.model) && ramHazir(bant, bos)) return;
   ramUyarisiTemizle(bant);
   bant.hidden = !html;
   bant.innerHTML = html;

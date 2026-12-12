@@ -118,6 +118,7 @@ function halkaCiz(b) {
   h.classList.toggle("dolu-uyari", y >= 70);
   h.classList.toggle("dolu-kritik", y >= 90);
   h.title = `Bağlam %${y} dolu (~${TOKEN(b.kullanilan)} / ${TOKEN(b.boyut)} token)`;
+  h.setAttribute("aria-label", h.title);
   if (!$("#baglam-pop").hidden) $("#baglam-pop").innerHTML = baglamDetayHtml(b);
 }
 
@@ -462,7 +463,7 @@ export async function maliyetPanosuAc() {
     <div class="maliyet-kartlar">
       <div class="maliyet-kart"><span class="mk-etiket">Bugün</span><span class="mk-deger">${kacir(DOLAR4(d.bugun_usd))}</span><span class="mk-alt">${d.gunluk_butce_usd > 0 ? `Bütçe: ${kacir(DOLAR(d.gunluk_butce_usd))} (%${kacir(d.butce_yuzde)})` : "Sınırsız bütçe"}</span></div>
       <div class="maliyet-kart"><span class="mk-etiket">Son 7 gün</span><span class="mk-deger">${kacir(DOLAR4(d.son_7_gun_usd))}</span><span class="mk-alt">Toplam: ${kacir(DOLAR4(d.toplam_usd))}</span></div>
-      <div class="maliyet-kart"><span class="mk-etiket">Son 30 gün</span><span class="mk-deger">${kacir(DOLAR4(d.son_30_gun_usd))}</span><span class="mk-alt">${kacir(sayi((t.yerel_gorev || 0) + (t.bulut_gorev || 0), 0))} görev</span></div>
+      <div class="maliyet-kart"><span class="mk-etiket">Son 30 gün</span><span class="mk-deger">${kacir(DOLAR4(d.son_30_gun_usd))}</span><span class="mk-alt">${kacir(sayi((t.yerel_gorev || 0) + (t.bulut_gorev || 0), 0))} kayıt</span></div>
       <div class="maliyet-kart"><span class="mk-etiket">Önbellek tasarrufu</span><span class="mk-deger">%${kacir(t.onbellek_orani ?? 0)}</span><span class="mk-alt">${kacir(sayi(t.onbellek_token || 0, 0))} / ${kacir(sayi(t.toplam_token || 0, 0))} token</span></div>
       <div class="maliyet-kart"><span class="mk-etiket">Yerel kullanım oranı</span><span class="mk-deger">%${kacir(t.yerel_orani ?? 0)}</span><span class="mk-alt">${kacir(t.yerel_gorev || 0)} yerel · ${kacir(t.bulut_gorev || 0)} bulut</span></div>
     </div>

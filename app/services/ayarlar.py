@@ -75,6 +75,7 @@ UZAK_PORT = 8765  # 8443 Tailscale'in kendi portuyla cakisiyordu
 
 
 class KullaniciAyarlari(BaseModel):
+    sohbet_yedegi: bool = False
     model: str = VARSAYILAN_MODEL
     dusunme: str = "kapali"
     llm_dizin: str = Field(default_factory=lambda: str(varsayilan_llm_dizini()))
