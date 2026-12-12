@@ -67,9 +67,9 @@ export function korumaKur(kap, kaydet) {
           t("Model hazır") : t("Model dosyası bulunamadı");
       } else if (!d.ag && d.bulut) el.textContent = t("Ağ kapalı");
       else {
-        const [sid, ...ad] = d.model.split(":");
-        const v = await api(ad.length ? "/api/saglayicilar/" + encodeURIComponent(sid) + "/modeller?yenile=true" : "/api/openrouter/modeller?yenile=true");
-        el.textContent = v.modeller.some(x => [d.model, ad.join(":")].includes(x.id)) ?
+        const [sid, ad] = d.uyumlu || [null, d.model];
+        const v = await api(sid ? "/api/saglayicilar/" + encodeURIComponent(sid) + "/modeller?yenile=true" : "/api/openrouter/modeller?yenile=true");
+        el.textContent = v.modeller.some(x => [d.model, ad].includes(x.id)) ?
           t("Model katalogda bulundu. Ücretli istek yapılmadı.") : t("Model katalogda bulunamadı.");
       }
     } catch (e) { el.textContent = e.message; }

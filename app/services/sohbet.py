@@ -570,6 +570,10 @@ async def arac_calistir(
         "truncated": kesildi,
         "sure_ms": round((time.perf_counter() - bas) * 1000),
     }
+    if ad in {"cli_ye_yaptir", "gorsel_uret", "video_uret"} and isinstance(sonuc, dict):
+        tutar = sonuc.get("maliyet_usd")
+        if isinstance(tutar, (float, int)) and 0 < tutar < float("inf"):
+            kayit["maliyet_usd"] = tutar
     gonder({"tur": "arac_sonucu", **kayit, **etiket})
     from app.agent.runner import dis_zarf
 
@@ -723,6 +727,7 @@ async def cevap_akit(
                 gorseller.append(g)
             mesajlar.append(mesaj)
             kayitlar.append(kayit)
+            toplam_maliyet += kayit.get("maliyet_usd", 0)
         if gorseller:
             mesajlar.append(gorsel_mesaji(gorseller))
         # Yalniz plan guncelleyen tur is yapmaz: tur butcesinden dusme (en fazla 6 kez)

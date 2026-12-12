@@ -920,7 +920,9 @@ export async function gonder() {
       ($("#girdi").value.trim() || bekleyenEkler.length) &&
       ramGonderimBeklet(() => JSON.stringify([durum.oturumId, durum.ayarlar.saglayici,
         durum.ayarlar.model, projeDurumu.aktif?.id, projeDurumu.aktif?.koordinator_model,
-        ajanModu(), $("#girdi").value, bekleyenEkler.map(e => e.id), !!akisKontrol]), gonder)) {
+        projeDurumu.izin?.mod, $("#girdi").value, bekleyenEkler.map(e => e.id),
+        !!akisKontrol, !!calisanGorev(), durum.ayarlar.or_model, durum.ayarlar.ollama_model,
+        durum.ayarlar.uyumlu_model]), gonder)) {
     bildir("Önce yukarıdan bellek aç; yeterli RAM olunca mesajın otomatik gönderilecek.", "bilgi", 3500);
     return;
   }

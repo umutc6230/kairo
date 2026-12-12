@@ -516,6 +516,7 @@ def router_olustur(b: Any) -> APIRouter:
 
     @r.get("/api/koruma")
     def koruma() -> dict:
+        from app.services.saglayicilar import ayir
         from app.services.yonlendirici import bulut_model_mi, model_sec
 
         a = b.ayarlar.oku()
@@ -525,6 +526,7 @@ def router_olustur(b: Any) -> APIRouter:
         return {
             "model": model,
             "bulut": bulut_model_mi(model),
+            "uyumlu": ayir(model),
             "neden": neden,
             "alan": alan.id,
             "gizli": alan.gizli_proje,

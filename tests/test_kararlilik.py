@@ -107,3 +107,16 @@ def test_liste_onbellek_ve_arama(tmp_path):
     depo.kaydet(o)
     assert depo.liste()[0]["mesaj_sayisi"] == 1
     assert depo.liste("merhaba") and not depo.liste("yok")
+
+
+async def test_ucretli_arac_kayitlari():
+    from app.services.sohbet import arac_calistir
+
+    for ad in ["video_uret", "gorsel_uret", "cli_ye_yaptir", "hesapla"]:
+        _, kayit = await arac_calistir(
+            {"id": "c1", "function": {"name": ad, "arguments": "{}"}},
+            {ad: lambda: {"maliyet_usd": 0.125}},
+            lambda _: None,
+            {},
+        )
+        assert kayit.get("maliyet_usd") == (None if ad == "hesapla" else 0.125)
