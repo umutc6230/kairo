@@ -286,6 +286,8 @@ export function istatistikCipleri(i) {
   if (i.uretim_tok_sn) c.push(cip("Hız", `${sayi(i.uretim_tok_sn)} token/sn`, "Cevap üretme hızı"));
   if (i.token) c.push(cip("Cevap", `${i.token} token`, "Üretilen token sayısı"));
   if (i.prompt_token) c.push(cip("Girdi", `${sayi(i.prompt_token, 0)} token${i.prompt_tok_sn ? ` · ${sayi(i.prompt_tok_sn)}/sn` : ""}`, "Bu istekte işlenen girdi (önbellekteki kısım hariç) ve işleme hızı"));
+  if (i.maliyet_usd != null) c.push(cip("Maliyet", "$" + Number(i.maliyet_usd).toFixed(6), "Sağlayıcının bildirdiği ücret"));
+  if (i.baglam_token && i.prompt_token != null) c.push(cip("Girdi payı", "%" + sayi(100 * i.prompt_token / i.baglam_token, 1), "İşlenen girdinin bağlam sınırına oranı"));
   if (i.durduruldu) c.push(`<span class="istat-cip">durduruldu</span>`);
   return c.join("");
 }

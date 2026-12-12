@@ -155,3 +155,41 @@ def test_masaustu_ve_telefon_arayuzu(sunucular, tmp_path) -> None:
         assert not t_hata, t_hata
         b.close()
     print("EKRAN:", tmp_path)
+
+
+def test_ram_kuyrugu_ve_koruma_paneli(sunucular):
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as p:
+        tarayici = _tarayici(p)
+        sayfa = tarayici.new_page()
+        hatalar = []
+        sayfa.on("pageerror", lambda e: hatalar.append(str(e)))
+        sayfa.goto(sunucular[0])
+        sayfa.wait_for_function(HAZIR)
+        sonuc = sayfa.evaluate("""async () => {
+          const r = await import("/web/ram_yonetici.js");
+          const bant = document.querySelector("#uyari-bandi");
+          const girdi = document.querySelector("#girdi");
+          let adet = 0;
+          const beklet = () => r.ramGonderimBeklet(() => girdi.value, () => adet++);
+          const az = () => {
+            r.ramUyarisiTemizle(bant);
+            r.ramUyarisiGoster(bant, {ad:"demo", ram_gb:10}, 2);
+          };
+          girdi.value = "taslak";
+          az(); r.ramHazir(bant, 20);
+          const taslak = adet;
+          az(); beklet(); girdi.value = "diger"; r.ramHazir(bant, 20);
+          az(); beklet(); document.querySelector("#ram-iptal").click(); r.ramHazir(bant,20);
+          const iptal = adet;
+          az(); beklet(); r.ramHazir(bant,20); r.ramHazir(bant,20);
+          return [taslak, iptal, adet];
+        }""")
+        assert sonuc == [0, 0, 1]
+        sayfa.evaluate('async () => (await import("/web/ayarlar.js")).ayarlarAc("koruma")')
+        sayfa.wait_for_selector("#kr-durum:not(:empty)", timeout=5000)
+        sayfa.click("#kr-kontrol")
+        sayfa.wait_for_selector("#kr-sonuc:not(:empty)")
+        assert not hatalar
+        tarayici.close()

@@ -210,22 +210,10 @@ def _exe_dogrula(ad: str) -> str:
 
 
 def uygulama_kapat(ad: str) -> bool:
-    """Kullanicinin acikca sectigi, korunmayan bir uygulamayi (exe adina gore) kapatir."""
-    temiz = _exe_dogrula(ad)
-    if sys.platform != "win32":
-        return False
-    sonuc = subprocess.run(
-        ["taskkill", "/IM", temiz, "/F", "/T"],
-        capture_output=True,
-        creationflags=subprocess.CREATE_NO_WINDOW,
-        timeout=8,
-    )
-    if sonuc.returncode == 0:
-        time.sleep(0.35)
-    return sonuc.returncode == 0
+    return bool(uygulamalari_kapat([ad])["kapatilanlar"])
 
 
-def uygulamalari_kapat(adlar: list[str]) -> dict[str, list[str]]:
+def uygulamalari_kapat(adlar: list[str], zorla: bool = False) -> dict[str, list[str]]:
     """Secili birden fazla uygulamayi tek seferde dogrulayip kapatir."""
     benzersiz: list[str] = []
     gorulen: set[str] = set()
@@ -242,12 +230,17 @@ def uygulamalari_kapat(adlar: list[str]) -> dict[str, list[str]]:
     if sys.platform != "win32":
         return {"kapatilanlar": kapatilanlar, "basarisizlar": benzersiz}
     for temiz in benzersiz:
-        sonuc = subprocess.run(
-            ["taskkill", "/IM", temiz, "/F", "/T"],
-            capture_output=True,
-            creationflags=subprocess.CREATE_NO_WINDOW,
-            timeout=8,
-        )
+        # Normal istekte Windows uygulamanin kaydetme penceresini gosterebilir.
+        try:
+            sonuc = subprocess.run(
+                ["taskkill", "/IM", temiz] + (["/F"] if zorla else []),
+                capture_output=True,
+                creationflags=subprocess.CREATE_NO_WINDOW,
+                timeout=8,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            basarisizlar.append(temiz)
+            continue
         if sonuc.returncode == 0:
             kapatilanlar.append(temiz)
         else:

@@ -759,7 +759,8 @@ function asistanMesaji() {
       if (!ist && gecen != null) ist = { model: this.model, sure_sn: Math.round(gecen * 10) / 10, durduruldu: true };
       const alt = d.querySelector(".mesaj-alt");
       alt.hidden = false;
-      alt.querySelector(".istat").innerHTML = istatistikCipleri(ist);
+      const cipler = istatistikCipleri(ist);
+      alt.querySelector(".istat").innerHTML = cipler ? `<details class="yanit-olcum"><summary>${kacir(t("Performans"))} · ${kacir(ist.sure_sn != null ? sayi(ist.sure_sn) + " s" : ist.model || "")}</summary><div class="istat-cipleri">${cipler}</div></details>` : "";
       alt.querySelector(".kopya").onclick = () => kopyala(this.metin);
       saatYaz(alt.querySelector(".mesaj-saat"), zaman);
       if (m?.id) {
@@ -915,7 +916,11 @@ let gonderKilit = false;
 // ---- gonderme / akis ----
 export async function gonder() {
   if (gonderKilit) return;
-  if (ramGonderimBeklet()) {
+  if (akisKontrol == null && !bekleyenEkler.some(e => e.yukleniyor) &&
+      ($("#girdi").value.trim() || bekleyenEkler.length) &&
+      ramGonderimBeklet(() => JSON.stringify([durum.oturumId, durum.ayarlar.saglayici,
+        durum.ayarlar.model, projeDurumu.aktif?.id, projeDurumu.aktif?.koordinator_model,
+        ajanModu(), $("#girdi").value, bekleyenEkler.map(e => e.id), !!akisKontrol]), gonder)) {
     bildir("Önce yukarıdan bellek aç; yeterli RAM olunca mesajın otomatik gönderilecek.", "bilgi", 3500);
     return;
   }

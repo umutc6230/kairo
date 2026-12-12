@@ -561,6 +561,9 @@ class RunDeposu:
     def __init__(self, veri_dizini: Path) -> None:
         self.dizin = veri_dizini / "runs"
         self.dizin.mkdir(parents=True, exist_ok=True)
+        from app.services.harcama import Harcamalar
+
+        self.harcamalar = Harcamalar(self.dizin, "runs", self.getir)
 
     def _yol(self, run_id: str) -> Path:
         if not re.fullmatch(r"[0-9a-f]{12}", run_id or ""):
@@ -570,6 +573,7 @@ class RunDeposu:
     def kaydet(self, run: Run) -> Run:
         run.guncelleme = datetime.now().isoformat(timespec="seconds")
         json_yaz(self._yol(run.id), run.model_dump(mode="json"))
+        self.harcamalar.gorev(run)
         return run
 
     def getir(self, run_id: str) -> Run:

@@ -24,7 +24,7 @@ async def yeni_oturum(istemci) -> str:
 
 async def test_bilgi_ve_arayuz(istemci):
     b = (await istemci.get("/api/bilgi")).json()
-    assert b["urun_sahibi"] == "Umut Çelik" and "x.com/umutc6230" in b["x"]
+    assert b["urun_sahibi"] == "Umut Çelik" and "x.com/palamut62" in b["x"]
     assert [d["deger"] for d in b["dusunme_secenekleri"]] == ["kapali", "dengeli", "derin"]
     r = await istemci.get("/")
     assert r.status_code == 200 and "Kairo" in r.text

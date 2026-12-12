@@ -46,6 +46,8 @@ def bulut_model_mi(model: str) -> bool:
 
 def gunluk_maliyet_usd(run_deposu: Any, oturum_deposu: Any = None) -> float:
     """Bugun baslatilan gorevlerin ve sohbet mesajlarinin toplam maliyeti (USD)."""
+    if hasattr(run_deposu, "harcamalar"):
+        return run_deposu.harcamalar.bugun(oturum_deposu is not None)
     bugun = datetime.now().date().isoformat()
     run_dizin = getattr(run_deposu, "dizin", None)
     ot_dizin = getattr(oturum_deposu, "dizin", None) if oturum_deposu is not None else None
@@ -154,7 +156,7 @@ def maliyet_analitigi(run_deposu: Any, ayar: KullaniciAyarlari) -> dict[str, Any
     model_map: dict[str, dict[str, Any]] = {}
     proje_map: dict[str, dict[str, Any]] = {}
 
-    for r in run_deposu.liste():
+    for r in getattr(run_deposu, "harcamalar", run_deposu).liste():
         tarih = str(getattr(r, "olusturma", ""))[:10]
         k = getattr(r, "kullanim", None)
         maliyet = float(getattr(k, "maliyet_usd", 0.0) or 0.0)

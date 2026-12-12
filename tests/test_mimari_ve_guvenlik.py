@@ -143,7 +143,7 @@ def test_gunluk_maliyet_onbellegi_degisince_yenilenir(tmp_path: Path, monkeypatc
     r2.kullanim.maliyet_usd = 0.35
     run_depo.kaydet(r2)
     assert gunluk_maliyet_usd(run_depo, ot_depo) == 0.75
-    assert cagri_sayisi == 1
+    assert cagri_sayisi == 0  # SQLite gün indeksi, JSON taraması yok
 
 
 def test_router_modulerlestirme_uc_sayisi(app) -> None:

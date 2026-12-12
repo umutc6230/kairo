@@ -1258,6 +1258,11 @@ def uygulama_olustur(
         komutlar.loop = asyncio.get_running_loop()
         _ana_loop[0] = komutlar.loop
         a = ayarlar.oku()
+        if gecit and a.sohbet_yedegi:
+            from app.services.yedek import Yedekler
+
+            with logger.catch(message="Otomatik sohbet yedegi alinamadi"):
+                await asyncio.to_thread(Yedekler(oturumlar).olustur, True)
         if gecit and a.sunucu_acik:
             await agecidi.baslat(a.sunucu_port)
         zd = asyncio.create_task(_zamanlayici_dongusu()) if gecit else None

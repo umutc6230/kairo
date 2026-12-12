@@ -731,6 +731,7 @@ async def cevap_akit(
         else:
             tur += 1
     ist = istatistik(llm, bas, ilk, None)
+    ist["baglam_token"] = baglam_token
     if toplam_maliyet > 0:
         ist["maliyet_usd"] = round(toplam_maliyet, 6)
     if dusunceler:  # dusunme suresi: ilk cevap parcasina kadar (cevap yoksa tum sure)
@@ -1438,7 +1439,11 @@ class SohbetServisi:
         ayar = self.yonetici.ayarlar.oku()
         alan = self.aktif_alan()
         istenen_model = alan.koordinator_model or ayar.aktif_model  # proje: koordinator
-        bugun_usd = self.gunluk_maliyet() if self.gunluk_maliyet is not None else 0.0
+        bugun_usd = (
+            await asyncio.to_thread(self.gunluk_maliyet)
+            if self.gunluk_maliyet is not None and ayar.gunluk_butce_usd
+            else 0.0
+        )
         model, yonlendirme_uyari = model_sec(istenen_model, ayar, alan, bugun_usd)
         if yonlendirme_uyari:
             yield {"tur": "uyari", "kod": "model_yonlendirildi", "metin": yonlendirme_uyari}
@@ -1631,6 +1636,9 @@ class SohbetServisi:
         m.metin += ek
         m.hata = hata
         if istatistik:
+            onceki = m.istatistik.get("maliyet_usd") or 0
+            if onceki:
+                istatistik["maliyet_usd"] = round(onceki + (istatistik.get("maliyet_usd") or 0), 6)
             m.istatistik = istatistik
         self.oturumlar.kaydet(oturum)
         return True

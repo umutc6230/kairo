@@ -33,7 +33,7 @@ Kairo is a portable desktop AI agent for Windows. It runs local models on your o
 
 The interface follows a clean Claude Desktop layout (dark, light, One Dark, Dracula, and Tokyo Night themes, Turkish & English UI), and its skills, plugins, hooks, sub-agent profiles, and MCP configuration are compatible with Claude Code.
 
-**Product Owner: Umut Çelik** · [X](https://x.com/umutc6230) · [GitHub](https://github.com/umutc6230)
+**Product Owner: Umut Çelik** · [X](https://x.com/palamut62) · [GitHub](https://github.com/palamut62)
 
 > Switch interface language anytime under **Settings > Appearance > Dil / Language** (`Turkish` / `English`).
 
@@ -149,6 +149,19 @@ kairo/
 ```
 
 ---
+
+## Local data and recovery
+
+Settings → Privacy and backups shows the effective chat model and network policy. The model check looks up local availability or a provider catalog without sending a chat prompt.
+
+Optional automatic backups run on the first desktop launch each day. The seven most recent manual and automatic snapshots share the same retention limit. They contain conversation text in **unencrypted** compressed files under `data/sohbet-yedekleri`. Delete snapshots separately if you want to remove sensitive text. Restore creates new conversations and does not restore attachments, tasks or settings.
+
+Reported costs are indexed in `data/harcamalar.sqlite3`. Deleting or copying a chat leaves reported spending unchanged. This local estimate excludes requests without usage data and cannot recover costs of chats removed before migration.
+
+| Platform | Desktop support |
+| --- | --- |
+| Windows | Portable build, WebView2 and RAM controls |
+| Linux / macOS | Desktop build unverified. Process management unavailable |
 
 ## Requirements
 
