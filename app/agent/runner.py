@@ -811,7 +811,8 @@ class AgentRunner:
             g.cancel()
         # A13: arac calisiyorsa (or. uzun komut) bitmesini BEKLEMEZ; gorevin surec agaclari
         # hemen kapatilir, arac sonucu doner ve dongu iptal bayragini gorur.
-        await run_komutlarini_durdur(run_id)
+        for kimlik in (run_id, *run.cocuklar):  # alt ajanin komutu kendi kimligiyle kayitli
+            await run_komutlarini_durdur(kimlik)
         await self._bitmesini_bekle(run_id, 5.0)
         run = self.depo.getir(run_id)
         if run.durum not in BITMIS:
@@ -1608,7 +1609,8 @@ class AgentRunner:
         try:
             with span("kairo.arac", run=run.id, arac=a.arac, adim=a.no):
                 sonuc = await asyncio.to_thread(fonk, **arguman_adlari(a.argumanlar))
-        except (TypeError, ValueError, OSError, UygulamaHatasi) as e:
+        except Exception as e:  # noqa: BLE001 - tek arac hatasi gorevi dusurmesin
+            logger.opt(exception=e).debug("Arac hatasi: {}", a.arac)
             sonuc = {"hata": f"{type(e).__name__}: {e}"}
         finally:
             AKTIF_RUN.reset(jeton)

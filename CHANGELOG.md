@@ -3,6 +3,12 @@
 Kairo icin onemli degisiklikler. En yeni en ustte. Tweet'e girmemis kayitlar "Yayinlanmamis" altinda birikir.
 
 ## Yayinlanmamis
+- Cevap sırasında bağlantı koparsa o ana kadar yazılan metin saklanır; hatalı bir araç çağrısı artık sohbeti ya da görevi düşürmez.
+- Uzun görevlerde bağlam dolunca ajan asıl görevi ve son adımını unutmaz.
+- Bitiş koşullu rutinler hedefe ulaşınca durur ve diğer rutinleri engellemez; Telegram cevabı gidemezse kanal çalışmaya devam eder, aynı mesaj iki kez işlenmez.
+- Görevi iptal etmek alt ajanın çalıştırdığı komutu da durdurur; aynı Codex sohbetine ikinci mesaj yazılabilir.
+- Kairo ikinci kez açılınca yeni kopya yerine açık pencere öne gelir; komut satırı ajanı penceredeki çalışan görevleri duraklatmaz.
+- Yedi ve üzeri canlı görev açıkken arayüz kilitlenmez.
 - Gizli projede özet, öneri, kod incelemesi ve skill seçimi de artık yalnız yerel modelle çalışır; OpenRouter seçiliyken de yerel yedek model açılır.
 - Ajan Kairo'nun kendi arayüzünü, penceresini ve ayar dosyalarını kullanamaz; onay verilen düğme değişirse onay geçersiz olur.
 - Tam yetkide de ev/sistem klasörünü silen komutların yazılış farkları ve `git push +dal` sorulur; diff ekranı `.env` gibi gizli dosyaların içeriğini göstermez, içerik basan git komutları (`git diff`, `git show`, `git log -p`) onay ister.

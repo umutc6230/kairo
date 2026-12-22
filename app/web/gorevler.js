@@ -864,9 +864,42 @@ function izleyiciCiz(v, r, zorla = false) {
   bildirimGerekirse(r);
 }
 
+// Tarayici bir adrese en fazla 6 baglanti acar: her karta akis acilirsa arayuzun geri kalani
+// cevap alamaz. Payi alamayan kart 2 sn'de bir sorarak guncellenir.
+const MAX_AKIS = 3;
+
+function sonraBaglan(v) {
+  if (!v.kap.isConnected || izleyiciler.get(v.kap) !== v || BITMIS.has(v.sonDurum)) return;
+  clearTimeout(v.yenidenBaglanTimer);
+  v.yenidenBaglanTimer = setTimeout(() => {
+    v.yenidenBaglanTimer = null;
+    izleyiciAkisBaslat(v);
+  }, 2000);
+}
+
+function kopuklariBirak(kap) {
+  for (const [k, eski] of izleyiciler) {
+    if (k === kap || !k.isConnected) {
+      izleyiciAkisDurdur(eski);
+      izleyiciler.delete(k);
+    }
+  }
+}
+
 async function izleyiciAkisBaslat(v) {
   if (v.abort || !v.kap.isConnected || izleyiciler.get(v.kap) !== v) return;
   if (BITMIS.has(v.sonDurum)) return;
+  kopuklariBirak();
+  if ([...izleyiciler.values()].filter((x) => x.abort).length >= MAX_AKIS) {
+    try {
+      v.run = await api(`/api/gorevler/${v.id}`);
+      izleyiciCiz(v, v.run, false);
+    } catch (e) {
+      if (!v.run) v.kap.innerHTML = `<div class="uyari-kutu">${kacir(e.message)}</div>`;
+    }
+    sonraBaglan(v);
+    return;
+  }
   const abort = new AbortController();
   v.abort = abort;
   try {
@@ -897,22 +930,12 @@ async function izleyiciAkisBaslat(v) {
   } finally {
     if (v.abort === abort) v.abort = null;
   }
-  if (v.kap.isConnected && izleyiciler.get(v.kap) === v && !BITMIS.has(v.sonDurum)) {
-    v.yenidenBaglanTimer = setTimeout(() => {
-      v.yenidenBaglanTimer = null;
-      izleyiciAkisBaslat(v);
-    }, 2000);
-  }
+  sonraBaglan(v);
 }
 
 /** Claude Code gibi: gorev SOHBETIN ICINDE canli cizilir (adimlar, onay, diff, kontroller). */
 export function sohbetteGorevGoster(kap, id, durumBildir) {
-  for (const [k, eski] of izleyiciler) {
-    if (k === kap || !k.isConnected) {
-      izleyiciAkisDurdur(eski);
-      izleyiciler.delete(k);
-    }
-  }
+  kopuklariBirak(kap);
   const v = { kap, id, durumBildir, acik: new Set(), imza: "", run: null, abort: null, yenidenBaglanTimer: null, sonDurum: undefined };
   izleyiciler.set(kap, v);
   izleyiciAkisBaslat(v);

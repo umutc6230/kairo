@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import glob
 import json
 import os
 import shutil
@@ -190,6 +191,17 @@ def olay_isle(saglayici: str, e: dict, s: CliSonuc) -> None:
     s.log = s.log[-MAX_LOG:]
 
 
+def _codex_kaydi_tasi(kaynak: Path, hedef: Path, oturum: str) -> None:
+    """Gecici CODEX_HOME her mesajdan sonra silinir; oturum kaydi kalici ~/.codex ile tasinmazsa
+    sonraki mesaj "no rollout found" ile duser."""
+    if not oturum:
+        return
+    for p in (kaynak / "sessions").rglob(f"*{glob.escape(oturum)}*"):
+        h = hedef / p.relative_to(kaynak)
+        h.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(p, h)
+
+
 async def calistir(
     saglayici: str, mesaj: str, klasor: Path, *, oturum: str = "", tam_yetki: bool = False,
     ek_sistem: str = "", model: str = "", canli: list[str] | None = None,
@@ -212,6 +224,7 @@ async def calistir(
         if saglayici == "codex" and not tam_yetki:
             codex_gecici = tempfile.TemporaryDirectory(prefix="kairo-codex-izin-")
             cc_izin.codex_home_hazirla(Path(codex_gecici.name))
+            _codex_kaydi_tasi(Path.home() / ".codex", Path(codex_gecici.name), oturum)
             ortam["CODEX_HOME"] = codex_gecici.name
     klasor.mkdir(parents=True, exist_ok=True)
     try:
@@ -251,6 +264,10 @@ async def calistir(
         return s
     finally:
         if codex_gecici is not None:
+            with contextlib.suppress(OSError):
+                _codex_kaydi_tasi(
+                    Path(codex_gecici.name), Path.home() / ".codex", s.oturum or oturum
+                )
             with contextlib.suppress(OSError):
                 codex_gecici.cleanup()
 

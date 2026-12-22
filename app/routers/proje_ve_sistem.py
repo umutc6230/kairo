@@ -17,7 +17,7 @@ from typing import Any
 from urllib.parse import urljoin, urlsplit
 
 import httpx
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 
 from app import URUN_ADI
@@ -451,6 +451,11 @@ def router_olustur(b: Any) -> APIRouter:
         else:
             b.projeler.etkinlestir(alan_id)
         return {"etkin": b.sohbet.aktif_alan().model_dump(mode="json")}
+
+    @r.post("/api/pencere/one")
+    async def pencere_one(istek: Request) -> dict:
+        """Ikinci kez acilan Kairo.exe acik pencereyi one getirtir."""
+        return {"pencere": bool(await asyncio.to_thread(istek.app.state.one_getir))}
 
     @r.post("/api/projeler/kapat")
     async def proje_kapat() -> dict:

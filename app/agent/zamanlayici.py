@@ -215,6 +215,17 @@ class Zamanlayici:
         self._yaz(v)
         return baslat
 
+    def son_run(self, z: Zamanlama) -> str:
+        """Son calismanin run kimligi; hedefe ulasildiktan (yeniden acilmadan) onceki sayilmaz."""
+        return next(
+            (
+                t["run_id"]
+                for t in reversed(self.gecmis(z.id))
+                if t["run_id"] and t["zaman"] > z.tamamlandi
+            ),
+            "",
+        )
+
     def hedefe_ulasti(self, zid: str, simdi: datetime) -> None:
         """Bitis kosulu saglandi: rutin durur (OpenBot goal 'until')."""
         v = self._oku()

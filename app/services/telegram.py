@@ -142,20 +142,28 @@ class TelegramKanali:
                     )
                     self.son_hata = ""
                 except Exception as e:  # noqa: BLE001 - ag/token hatasi: bekle, tekrar dene
-                    self.son_hata = re.sub(r"/bot[^/\s]+/", "/bot***/", sir_maskele(str(e)))[:200]
+                    self._hata_yaz(e)
                     await asyncio.sleep(10)
                     continue
                 for g in guncellemeler:
                     ofset = max(ofset, g["update_id"] + 1)
+                    # islemeden once yaz: yarida kapanirsa ayni is ikinci kez baslamasin
+                    a = self.ayar()
+                    a["ofset"] = ofset
+                    self._yaz(a)
                     m = g.get("message") or {}
                     metin = (m.get("text") or "").strip()
                     chat = (m.get("chat") or {}).get("id")
                     if not metin or chat is None:
                         continue
-                    await self._isle(c, int(chat), metin, m, mesaj_isle)
-                a = self.ayar()
-                a["ofset"] = ofset
-                self._yaz(a)
+                    try:
+                        await self._isle(c, int(chat), metin, m, mesaj_isle)
+                    except Exception as e:  # noqa: BLE001 - cevap gitmese de kanal surer
+                        self._hata_yaz(e)
+
+    def _hata_yaz(self, e: Exception) -> None:
+        self.son_hata = re.sub(r"/bot[^/\s]+/", "/bot***/", sir_maskele(str(e)))[:200]
+        logger.warning("Telegram: {}", self.son_hata)
 
     async def _isle(self, c, chat: int, metin: str, m: dict, mesaj_isle) -> None:
         a = self.ayar()
