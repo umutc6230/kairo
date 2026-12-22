@@ -17,6 +17,7 @@ from app.services import sistem
 from app.services.ayarlar import AyarDeposu
 from app.services.saglayicilar import ayir
 from app.services.yerel_llm import MODELLER, YerelLLM
+from app.services.yonlendirici import YerelYedek
 
 LLMFabrikasi = Callable[..., YerelLLM]
 
@@ -106,8 +107,13 @@ class ModelYonetici:
             finally:
                 await llm.kapat()
             return
-        if model in MODELLER and (
-            a.saglayici in ("openrouter", "uyumlu") or (a.saglayici == "ollama" and a.ollama_model)
+        if (
+            model in MODELLER
+            and not isinstance(model, YerelYedek)
+            and (
+                a.saglayici in ("openrouter", "uyumlu")
+                or (a.saglayici == "ollama" and a.ollama_model)
+            )
         ):
             # Saglayici OpenRouter/Ollama: yerel (llama.cpp) model hicbir yoldan acilmaz
             if a.saglayici == "openrouter":

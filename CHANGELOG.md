@@ -3,6 +3,11 @@
 Kairo icin onemli degisiklikler. En yeni en ustte. Tweet'e girmemis kayitlar "Yayinlanmamis" altinda birikir.
 
 ## Yayinlanmamis
+- Gizli projede özet, öneri, kod incelemesi ve skill seçimi de artık yalnız yerel modelle çalışır; OpenRouter seçiliyken de yerel yedek model açılır.
+- Ajan Kairo'nun kendi arayüzünü, penceresini ve ayar dosyalarını kullanamaz; onay verilen düğme değişirse onay geçersiz olur.
+- Tam yetkide de ev/sistem klasörünü silen komutların yazılış farkları ve `git push +dal` sorulur; diff ve git komutları `.env` gibi gizli dosyaların içeriğini göstermez.
+- Son projelerden geçiş yapmak projenin "güvenilir" ayarını artık sıfırlamaz.
+- Güncellenen plugin'in hook ve MCP izni yeni sürüm için yeniden sorulur; Claude Code hook'larının JSON ile verdiği ret kararına uyulur.
 - Sessiz veri kayıpları giderildi: "Düzenle" kutuyu boşaltınca iptal olur, cevap akarken sohbete tıklamak cevabı silmez, sıradaki mesaj taslağın üstüne yazılmaz ve silinen ajan turları geri gelmez.
 - Dosya taşımayı geri almak kullanıcının sonraki değişikliğini korur; bozuk bir sohbet diğerlerinin yedeğini engellemez; bozuk ayar/veri dosyasının kopyası üstüne yazılmadan saklanır.
 - Model Mağazası aynı adlı görüntü modülü (mmproj) olan modellerin dosyalarını artık birbirine karıştırmaz.

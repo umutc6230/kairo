@@ -22,6 +22,7 @@ import threading
 from datetime import datetime
 from pathlib import Path
 
+from loguru import logger
 from pydantic import BaseModel, Field
 
 from app.agent.dosyalar import ortam_allowlist
@@ -307,13 +308,16 @@ class PluginDeposu:
         self._politika(m.name)
         if any(r["neden"].startswith("sembolik") for r in inceleme_raporu(kaynak)["riskler"]):
             raise UygulamaHatasi("Sembolik link iceren plugin kurulamaz.")
+        kayit = self._kayit()
+        g = kayit.setdefault(m.name, {"surumler": []})
         hedef = self.kok / m.name / m.version
+        eski_ozet = klasor_hashi(self.kok / m.name / g["aktif"]) if g.get("aktif") else ""
         if hedef.exists():
             shutil.rmtree(hedef)
         hedef.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(kaynak), str(hedef))
-        kayit = self._kayit()
-        g = kayit.setdefault(m.name, {"surumler": []})
+        if klasor_hashi(hedef) != eski_ozet:
+            self._yeniden_onay_iste(g)
         if m.version not in g["surumler"]:
             g["surumler"].append(m.version)
         g["onceki"] = g.get("aktif")
@@ -322,12 +326,21 @@ class PluginDeposu:
         json_yaz(self.kayit, kayit)
         return self.liste_ogesi(m.name)
 
+    @staticmethod
+    def _yeniden_onay_iste(g: dict) -> None:
+        """Icerik degisti: verilen hook/MCP izni ESKI kod icindi, yeni kod sorulmadan calismaz."""
+        for tur in ("hooks", "mcp"):
+            if g.pop(f"{tur}_acik", False):
+                g["yeniden_onay"] = sorted({*g.get("yeniden_onay", []), tur})
+                logger.info("Plugin guncellendi, {} yeniden onay bekliyor", tur)
+
     def geri_al(self, ad: str) -> dict:
         kayit = self._kayit()
         g = kayit.get(ad)
         if not g or not g.get("onceki") or g["onceki"] not in g["surumler"]:
             raise UygulamaHatasi("Geri alinacak onceki surum yok.")
         g["aktif"], g["onceki"] = g["onceki"], g["aktif"]
+        self._yeniden_onay_iste(g)
         json_yaz(self.kayit, kayit)
         return self.liste_ogesi(ad)
 
@@ -359,6 +372,7 @@ class PluginDeposu:
             "bilesenler": _ozet(cc.bilesenler(kok)) if kok else {},
             "hooks_acik": bool(g.get("hooks_acik")),
             "mcp_acik": bool(g.get("mcp_acik")),
+            "yeniden_onay": g.get("yeniden_onay", []),
         }
 
     def bilesen_ac(self, ad: str, tur: str, acik: bool) -> dict:
@@ -369,6 +383,7 @@ class PluginDeposu:
         if ad not in kayit:
             raise Bulunamadi("Plugin bulunamadi.")
         kayit[ad][f"{tur}_acik"] = acik
+        kayit[ad]["yeniden_onay"] = [t for t in kayit[ad].get("yeniden_onay", []) if t != tur]
         json_yaz(self.kayit, kayit)
         return self.liste_ogesi(ad)
 

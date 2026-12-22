@@ -579,7 +579,7 @@ export function ayarlarAc(sekme = "ai") {
       $("#pl-ozet", govde).innerHTML = pluginler.length ? `<span class="rozet yesil">${acik} açık</span>${pluginler.length - acik ? ` <span class="rozet">${pluginler.length - acik} kapalı</span>` : ""}` : "";
       kap.innerHTML = pluginler.map((p) => `<div class="ek-satir-sar" data-pl="${kacir(p.ad)}"><div class="ek-satir">
         ${ekAvatar(p.ad)}
-        <div class="ek-govde"><div class="ek-ad">${kacir(p.ad)} <span class="soluk kucuk">v${kacir(p.aktif)}</span></div>
+        <div class="ek-govde"><div class="ek-ad">${kacir(p.ad)} <span class="soluk kucuk">v${kacir(p.aktif)}</span>${p.yeniden_onay?.length ? ' <span class="rozet sari" title="Plugin güncellendi. Hook ve MCP izni yeni sürüm için Ayrıntılar bölümünden yeniden verilmeli.">Yeniden onay gerekli</span>' : ""}</div>
           <div class="ek-alt soluk" title="${kacir(p.aciklama)}">${kacir(p.aciklama || "")}</div></div>
         <span class="rozet ek-durum ${p.acik ? "yesil" : ""}">${p.acik ? "Açık" : "Kapalı"}</span>
         <button class="btn kucuk" data-is="detay">Ayrıntılar</button>

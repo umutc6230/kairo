@@ -1,4 +1,7 @@
 {
+ "Gizli bilgi içerebildiği için içeriği gösterilmeyen dosyalar": "Files whose content is hidden because they may contain secrets",
+ "Yeniden onay gerekli": "Needs approval again",
+ "Plugin güncellendi. Hook ve MCP izni yeni sürüm için Ayrıntılar bölümünden yeniden verilmeli.": "The plugin was updated. Allow its hooks and MCP servers again for the new version under Details.",
  "Ek yükleniyor, bitince tekrar gönder.": "The attachment is still uploading. Send again when it finishes.",
  "Cevap sürerken sohbet temizlenemez.": "You can't clear the chat while a reply is in progress.",
  "Okunamadığı için yedeğe alınmayan sohbet sayısı": "Unreadable chats left out of the backup",

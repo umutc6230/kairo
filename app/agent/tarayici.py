@@ -15,12 +15,14 @@ from __future__ import annotations
 
 import concurrent.futures as cf
 import contextlib
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
 from app.agent.policy import Istek, YanEtki, maskele, yerel_host_mu
 from app.exceptions import UygulamaHatasi
+from app.services.depo import json_oku
 
 MAX_ELEMAN = 150
 MAX_METIN = 8000
@@ -57,6 +59,9 @@ def playwright_var() -> bool:
     return True
 
 
+KENDI_ARAYUZ = "Kairo'nun kendi arayuzu ajan tarafindan kullanilamaz."
+
+
 class Tarayici:
     def __init__(self, veri_dizini: Path, kanal: str = "chrome", gorunmez: bool = True) -> None:
         self.profil = veri_dizini / "tarayici-profili"
@@ -68,6 +73,8 @@ class Tarayici:
         self._baglam: Any = None
         self._sayfa: Any = None
         self.konsol: list[dict] = []
+        # Kairo'nun kendi arayuzu: ajan orada onaylari ve ayarlari kendisi degistirebilirdi
+        self.yasak: Callable[[str], bool] = lambda _url: False
 
     # ---- yasam dongusu (hepsi tarayici is parcaciginda) ----
     def _calistir(self, fonk, *a, sure: float = 60):
@@ -78,6 +85,9 @@ class Tarayici:
 
     def _ac(self) -> Any:
         if self._sayfa is not None and not self._sayfa.is_closed():
+            if self.yasak(self._sayfa.url):  # yonlendirme ya da baglantiyla gelindi
+                self._sayfa.goto("about:blank")
+                raise UygulamaHatasi(KENDI_ARAYUZ)
             return self._sayfa
         if not playwright_var():
             raise UygulamaHatasi(
@@ -225,12 +235,21 @@ def isleyiciler(t: Tarayici, politika, alan, kapsam, ekran_dizini: Path) -> dict
     def host_of(url: str) -> str:
         return (urlsplit(url).hostname or "").lower()
 
+    def kendi_arayuzu(url: str) -> bool:
+        u = urlsplit(url)
+        if not yerel_host_mu(u.hostname):
+            return False
+        return u.port == (json_oku(politika.veri_dizini / "baglanti.json", {}) or {}).get("port", 0)
+
+    t.yasak = kendi_arayuzu
+
     def etkilesim_izni(arac: str, ref: str, deger: str) -> None:
         bilgi = t.eleman(ref)
         h = host_of(bilgi["adres"])
         politika.uygula(Istek(
             arac=arac, yan_etki=YanEtki.yaz if yerel_host_mu(h) else YanEtki.dis, host=h,
-            komut=f"{bilgi['adres']} {ref} {deger}"[:4000],
+            # ad/etiket onaya dahil: onaydan sonra ayni ref'e baska dugme gelirse onay gecmez
+            komut=f"{bilgi['adres']} {ref} {bilgi['etiket']} {bilgi['ad']} {deger}",
             ozet=f"Tarayici {arac}: '{bilgi['ad']}' ({bilgi['etiket']}) @ {h}"
                  + (f" = {deger[:80]}" if deger else ""),
         ), alan)  # fmt: skip
@@ -239,6 +258,8 @@ def isleyiciler(t: Tarayici, politika, alan, kapsam, ekran_dizini: Path) -> dict
         u = urlsplit(url)
         if u.scheme not in ("http", "https") or not u.hostname or u.username or u.password:
             return {"hata": "Yalniz http/https adresleri (kullanici/parola olmadan)."}
+        if kendi_arayuzu(url):
+            return {"hata": KENDI_ARAYUZ}
         politika.uygula(Istek(arac="tarayici_git", yan_etki=YanEtki.ag, host=u.hostname,
                               ozet=f"Tarayici: {url[:200]}"), alan)  # fmt: skip
         return t.git(url)

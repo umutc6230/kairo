@@ -447,6 +447,19 @@ def uygulama_olustur(
                 logger.warning("Gorevin projesi bulunamadi: {}", proje_id)
         return sohbet.aktif_alan()
 
+    @asynccontextmanager
+    async def yan_cagri(proje_id: str = "", model: str = ""):
+        """Sohbet/gorev disindaki model cagrisi (ozet, oneri, review, skill secimi): gizli proje ve
+        butce kurali burada da gecer, harcamasi kaydedilir. Istemci TEK cagri icin kullanilir."""
+        a, alan = ayarlar.oku(), gorev_alani(proje_id)
+        bugun = await asyncio.to_thread(gunluk_maliyet_usd, run_deposu, oturumlar)
+        secilen, _ = model_sec(model or a.aktif_model, a, alan, bugun)
+        async with yonetici.kullan(secilen) as llm:
+            try:
+                yield llm
+            finally:
+                run_deposu.harcamalar.yan(secilen, alan.id, getattr(llm, "son_kullanim", None))
+
     async def gorev_baglami(run: Run) -> tuple[str, list, dict]:
         secim = run.skill_adi
         ayar = ayarlar.oku()
@@ -462,7 +475,7 @@ def uygulama_olustur(
         ):
             model = run.model if run.model_sabit or run.ajan_id else None
             try:
-                async with asyncio.timeout(45), yonetici.kullan(model or None) as llm:
+                async with asyncio.timeout(45), yan_cagri(run.proje_id, model or "") as llm:
                     secim = await sohbet.skill_sec(llm, ayar, run.hedef, [], genis=True)
             except Exception as e:  # noqa: BLE001
                 logger.debug("Gorev skill secimi basarisiz: {}", e)
@@ -572,7 +585,7 @@ def uygulama_olustur(
         diff = await asyncio.to_thread(_diff)
         if not diff.strip():
             return None
-        async with yonetici.kullan() as llm:
+        async with yan_cagri(run.proje_id) as llm:
             cevap = await llm.json_cikti(
                 rv.istem(diff), rv.SEMA, ad="review", max_tokens=3000, dusunme="kapali"
             )
@@ -1420,6 +1433,7 @@ def uygulama_olustur(
         ollama=ollama,
         saglayicilar=saglayicilar,
         yonetici=yonetici,
+        yan_cagri=yan_cagri,
         talimatlar=talimatlar,
         skiller=skiller,
         skill_ice=skill_ice,

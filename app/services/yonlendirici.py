@@ -29,6 +29,13 @@ def gunluk_maliyet_usd(run_deposu: Any, oturum_deposu: Any = None) -> float:
     return run_deposu.harcamalar.bugun(oturum_deposu is not None)
 
 
+class YerelYedek(str):
+    """Gizlilik/butce kuralinin sectigi yerel model. ModelYonetici "saglayici OpenRouter iken yerel
+    model acilmaz" kuralini buna uygulamaz; yoksa kural devreye girince cevap hic gelmezdi."""
+
+    __slots__ = ()
+
+
 def yerel_yedek_model(ayar: KullaniciAyarlari) -> str:
     """Gizli proje veya butce asiminda kullanilacak yerel model (GGUF, Ollama veya LM Studio)."""
     sag = getattr(ayar, "saglayici", "yerel")
@@ -50,7 +57,7 @@ def model_sec(
     bugun_usd: float = 0.0,
 ) -> tuple[str, str | None]:
     """Gizlilik ve gunluk butce kurallarina gore etkin modeli ve varsa uyariyi doner."""
-    yerel = yerel_yedek_model(ayar)
+    yerel = YerelYedek(yerel_yedek_model(ayar))
     if alan is not None and getattr(alan, "gizli_proje", False) and bulut_model_mi(istenen_model):
         return (
             yerel,

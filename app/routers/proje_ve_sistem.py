@@ -28,7 +28,7 @@ from app.agent import superajan as sa
 from app.agent.dosyalar import AjanDosyaAraclari, KokKapsami
 from app.agent.policy import Istek, Karar, YanEtki
 from app.agent.tarayici import playwright_var
-from app.agent.web import url_dogrula, yerel_hedef_mi
+from app.agent.web import sabit_istek, url_dogrula, yerel_hedef_mi
 from app.agent.workspaces import CalismaAlani, Guven, Mod
 from app.exceptions import UygulamaHatasi, YerelLLMHatasi, YetkiYok
 from app.routers import (
@@ -332,10 +332,10 @@ def router_olustur(b: Any) -> APIRouter:
                 headers={"User-Agent": "Kairo/0.1 (+preview)"},
             ) as istemci:
                 for _ in range(3):
-                    h = url_dogrula(hedef)
-                    if yerel_hedef_mi(h):
-                        break
-                    async with istemci.stream("GET", hedef) as y:
+                    url_dogrula(hedef)
+                    # yerel adres ValueError verir
+                    sabit, ek = await asyncio.to_thread(sabit_istek, hedef)
+                    async with istemci.stream("GET", sabit, **ek) as y:
                         if y.status_code in (301, 302, 303, 307, 308) and y.headers.get("location"):
                             hedef = urljoin(hedef, y.headers["location"])
                             continue
@@ -392,16 +392,16 @@ def router_olustur(b: Any) -> APIRouter:
         kural = rv.review_md_oku(alan.izinli_kokler) if alan.talimat_okunur_mu() else ""
         odaklar = list(rv.ODAKLAR) if derin else [None]
         gecisler: dict[str, dict] = {}
-        async with b.yonetici.kullan() as llm:
-            for odak in odaklar:
-                istem_ = rv.odakli_istem(diff, kural, odak) if odak else rv.istem(diff, kural)
-                try:
+        for odak in odaklar:
+            istem_ = rv.odakli_istem(diff, kural, odak) if odak else rv.istem(diff, kural)
+            try:
+                async with b.yan_cagri() as llm:
                     cevap = await llm.json_cikti(
                         istem_, rv.SEMA, ad="review", max_tokens=3000, dusunme="kapali"
                     )
-                except YerelLLMHatasi as e:
-                    raise UygulamaHatasi(f"Review yapilamadi: {e}") from e
-                gecisler[odak or "genel"] = cevap if isinstance(cevap, dict) else {}
+            except YerelLLMHatasi as e:
+                raise UygulamaHatasi(f"Review yapilamadi: {e}") from e
+            gecisler[odak or "genel"] = cevap if isinstance(cevap, dict) else {}
         sonuc = rv.birlestir(gecisler, diff) if derin else rv.sonuclandir(gecisler["genel"], diff)
         sonuc["review_md"] = bool(kural)
         return sonuc

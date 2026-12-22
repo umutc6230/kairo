@@ -132,6 +132,21 @@ def _ek_baglam(cikti: bytes) -> str:
         return ""
 
 
+def _json_engel(cikti: bytes, olay: str) -> str:
+    """Claude Code'un cikis 0 + JSON ile reddi: PreToolUse permissionDecision=deny, eski bicim ve
+    UserPromptSubmit decision=block. (Stop'ta block "devam et" demektir, ret degildir.)"""
+    try:
+        ham = json.loads(cikti.decode("utf-8", "replace") or "{}")
+        ozel = ham.get("hookSpecificOutput") or {}
+        if olay == "pre_tool" and ozel.get("permissionDecision") == "deny":
+            return str(ozel.get("permissionDecisionReason") or "Hook islemi engelledi.")
+        if olay in ("pre_tool", "prompt") and ham.get("decision") == "block":
+            return str(ham.get("reason") or "Hook islemi engelledi.")
+    except (ValueError, AttributeError):
+        pass
+    return ""
+
+
 def _maskeli(x: object) -> object:
     if isinstance(x, str):
         return maskele(x)
@@ -253,6 +268,8 @@ class HookDeposu:
                 return "hata", f"{h.timeout} sn zaman asimi"
         hata = maskele(hata_b.decode("utf-8", "replace").strip())[:MAX_CIKTI]
         if p.returncode == 0:
+            if h.bicim == "claude" and (ret := _json_engel(cikti, olay)):
+                return "engel", maskele(ret)[:MAX_CIKTI]
             return "izin", _ek_baglam(cikti) if h.bicim == "claude" else ""
         if p.returncode == 2:
             return "engel", hata or "Hook islemi engelledi."
@@ -278,8 +295,8 @@ class HookDeposu:
                 sonuc.calisan.append({"hook": h.ad, "tur": h.tur, "durum": durum, "mesaj": mesaj})
                 if durum == "hata":
                     logger.warning("Hook hatasi ({}): {}", h.ad, mesaj)
-                # guvenlik hook'u hata/timeout'ta da engeller; Claude hook'u (Claude gibi) yalniz cikis 2
-                # Claude Code plugin hook'u: Claude Code gibi YALNIZ cikis 2 engeller; bozuk
+                # guvenlik hook'u hata/timeout'ta da engeller
+                # Claude Code plugin hook'u: Claude Code gibi cikis 2 ya da JSON ret engeller; bozuk
                 # kurulum (cikis 127 vb.) sohbeti kilitlemez, uyari olarak kalir
                 if h.bicim == "claude":
                     engeller = durum == "engel"

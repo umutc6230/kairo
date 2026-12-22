@@ -17,6 +17,7 @@ from __future__ import annotations
 import concurrent.futures as cf
 import contextlib
 import ctypes
+import os
 import sys
 import time
 from ctypes import wintypes
@@ -37,7 +38,7 @@ def destekli() -> bool:
 
 
 # "Tum programlar" secilse bile kontrol edilmeyen pencereler: yonetici onayi (UAC), oturum/kilit
-# ekrani, Windows Guvenligi ve kimlik bilgisi pencereleri.
+# ekrani, Windows Guvenligi, kimlik bilgisi pencereleri ve Kairo'nun kendisi (onay dugmeleri).
 ASLA_KONTROL = {
     "consent.exe",
     "logonui.exe",
@@ -46,6 +47,8 @@ ASLA_KONTROL = {
     "securityhealthui.exe",
     "securityhealthsystray.exe",
     "secHealthui.exe".lower(),
+    "kairo.exe",
+    "msedgewebview2.exe",  # Kairo penceresinin icerigi
 }
 
 
@@ -192,7 +195,7 @@ class Masaustu:
     def _izinli_mi(self, eleman: Any) -> str:
         exe = _exe_adi(eleman.CurrentProcessId)
         izinli = {x.strip().lower() for x in self.izinli() if x.strip()}
-        if not exe or exe in ASLA_KONTROL:
+        if not exe or exe in ASLA_KONTROL or eleman.CurrentProcessId == os.getpid():
             return ""
         # "*" = tum programlar (openbot gibi tum masaustu); guvenlik/oturum pencereleri haric
         return exe if "*" in izinli or exe in izinli else ""
@@ -357,7 +360,7 @@ def isleyiciler(m: Masaustu, izin, ekran_dizini: Path) -> dict:
         b = m.eleman_bilgisi(ref)
         ozet = (f"Masaustu {arac}: '{b['ad']}' ({b['tur']}) - {b['program']} / {b['baslik'][:60]}"
                 + (f" = {metin[:80]}" if metin else ""))  # fmt: skip
-        izin(arac, ozet, f"{b['program']}|{b['baslik']}|{ref}|{metin}")
+        izin(arac, ozet, f"{b['program']}|{b['baslik']}|{ref}|{b['tur']}|{b['ad']}|{metin}")
         return m.eylem(tur, ref, metin)
 
     sayac = {"n": 0}

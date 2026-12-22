@@ -3,6 +3,7 @@
 // <iframe sandbox="allow-scripts" srcdoc> icinde ve en basta kisitli CSP ile calisir:
 // opak origin -> ust pencere, oturum anahtari, cerez/localStorage ve uygulama API'si erisilemez;
 // connect-src 'none' -> ag istegi yok. allow-same-origin ASLA eklenmez.
+import { t } from "./i18n.js";
 import { kacir } from "./md.js";
 import { api, bildir, el, modal } from "./ortak.js";
 
@@ -22,13 +23,16 @@ export function diffHtml(metin) {
   }).join("");
 }
 
+export const gizlenenHtml = (d) => d.gizlenen?.length
+  ? `<div class="uyari-kutu kucuk">${kacir(t("Gizli bilgi içerebildiği için içeriği gösterilmeyen dosyalar"))}: ${kacir(d.gizlenen.join(", "))}</div>` : "";
+
 export async function diffGoster() {
   try {
     const d = await api("/api/review/diff");
     const govde = d.diff?.trim()
       ? `<div class="diff">${diffHtml(d.diff)}</div>${d.truncated ? '<div class="uyari-kutu kucuk">Diff kesildi.</div>' : ""}`
       : `<div class="soluk">${kacir(d.hata || "Değişiklik yok (git diff boş). Yeni ve izlenmeyen dosyalar git diff'te görünmez.")}</div>`;
-    modal({ baslik: "Çalışma ağacı diff'i", icerik: govde, genis: true, dugmeler: [{ metin: "Kapat" }] });
+    modal({ baslik: "Çalışma ağacı diff'i", icerik: govde + gizlenenHtml(d), genis: true, dugmeler: [{ metin: "Kapat" }] });
   } catch (e) { bildir(e.message, "hata"); }
 }
 

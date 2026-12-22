@@ -44,20 +44,21 @@ class SirKasasi:
         self.yol = veri_dizini / "sirlar.json"
         self._kilit = threading.Lock()
         self._acik: dict[str, str] | None = None  # cozulmus onbellek (her komutta DPAPI cagirma)
+        self._cozulmeyen: dict[str, str] = {}  # sifreli hali korunur: ilk yazmada silinmesin
 
     def _oku(self) -> dict[str, str]:
         if self._acik is None:
-            acik = {}
+            acik, self._cozulmeyen = {}, {}
             for ad, sifreli in (json_oku(self.yol, {}) or {}).items():
                 try:
                     acik[ad] = dpapi.coz(sifreli)
                 except (OSError, ValueError):
-                    continue  # baska kullanici/PC'de sifrelenmis: cozulemez, atla
+                    self._cozulmeyen[ad] = sifreli  # baska kullanici/PC'de sifrelenmis
             self._acik = acik
         return self._acik
 
     def _yaz(self, acik: dict[str, str]) -> None:
-        json_yaz(self.yol, {ad: dpapi.sifrele(d) for ad, d in acik.items()})
+        json_yaz(self.yol, self._cozulmeyen | {ad: dpapi.sifrele(d) for ad, d in acik.items()})
         self._acik = dict(acik)
 
     def ekle(self, deger: str, ad: str = "") -> str:
@@ -73,7 +74,9 @@ class SirKasasi:
             if not AD.fullmatch(ad):
                 raise UygulamaHatasi("Sir adi BUYUK_HARF_VE_ALT_CIZGI olmali.")
             taban, n = ad, 2
-            while ad in acik:  # ayni turden ikinci anahtar: GITHUB_TOKEN_2
+            while (
+                ad in acik or ad in self._cozulmeyen
+            ):  # ayni turden ikinci anahtar: GITHUB_TOKEN_2
                 ad, n = f"{taban}_{n}", n + 1
             acik[ad] = deger
             self._yaz(acik)

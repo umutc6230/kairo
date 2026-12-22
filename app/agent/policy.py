@@ -137,13 +137,23 @@ HER_ZAMAN_SOR = {YanEtki.dis, YanEtki.git}  # otomatik mod da sorar (A2.6: acik 
 
 # Tam yetkide bile sorulan, geri alinamaz ve genis etkili komutlar (claw-code
 # "blast radius" ilkesi): disk/dizin silme, bicimlendirme, kapatma, zorla push.
+# Silme hedefi: disk/kok, ev dizini ya da sistem klasoru (sonunda / ya da /* olabilir).
+_GENIS_HEDEF = (
+    r"[\"']?(?:~|\$\{?HOME\}?|\$env:(?:USERPROFILE|HOMEPATH|SystemDrive|SystemRoot)|%USERPROFILE%"
+    r"|%SystemDrive%|%SystemRoot%"
+    r"|[a-z]:(?:[\\/]+(?:users(?:[\\/]+[^\\/\s\"']+)?|windows"
+    r"|program files(?: \(x86\))?|programdata))?"
+    r"|/(?:home|etc|usr|var|bin|lib|opt|root|Users|System)|(?=/))[\\/]*\*?[\"']?(?=$|[\s;|&)])"
+)
+# shortcut: liste tabanli; "cd / && rm -rf *" gibi dolayli yollari yakalamaz (tam cozum: kum havuzu)
 TEHLIKELI_KOMUT = re.compile(
-    r"(rm\s+-[a-z]*r[a-z]*f?\s+(/|~|[a-z]:[\\/]?)\s*$|rm\s+-rf\s+(/|~)(\s|$)"
-    r"|\bformat(\.com)?\s+[a-z]:|\bdiskpart\b|\bmkfs\b|\bdd\s+if="
-    r"|Remove-Item\b[^\n]*-Recurse[^\n]*\s[a-z]:[\\/]?\s*$|\brd\s+/s\s+/q\s+[a-z]:[\\/]?\s*$"
+    r"((?<![\w.-])(?:rm|ri|rd|rmdir|del|erase|Remove-Item)\b"
+    r"(?=[^\n;|&]*\s(?:--recursive|-[a-z]*r[a-z]*|/s)\b)[^\n;|&]*?\s"
+    + _GENIS_HEDEF
+    + r"|\bformat(\.com)?\s+[a-z]:|\bdiskpart\b|\bmkfs\b|\bdd\s+if="
     r"|\bdel\s+/[sfq][^\n]*\s[a-z]:\\\*"
     r"|\bshutdown\b|\bStop-Computer\b|\bRestart-Computer\b"
-    r"|git\s+push\b[^\n]*(--force|-f\b)|\breg\s+delete\s+HKLM"
+    r"|\bgit\b[^\n;|&]*\spush\b[^\n;|&]*\s(--force|-f\b|--mirror\b|[\"']?\+)|\breg\s+delete\s+HKLM"
     r"|\bbcdedit\b|\bcipher\s+/w)",
     re.I,
 )
@@ -170,9 +180,28 @@ GELISTIRICI_KOMUT = re.compile(
 )
 
 
+# git'in kapsam disi okuyan, dosya yazan ya da komut calistiran secenekleri (kisaltmalari da gecer)
+_GIT_RISKLI = re.compile(r"--(?:no-i|ou|ext|te)", re.I)
+
+
+def _git_sizdirir_mi(komut: str) -> bool:
+    if not re.match(r"\s*git\s", komut, re.I):
+        return False
+    for p in (x.strip("\"'") for x in komut.split()[1:]):
+        # "HEAD:.env" ve ":(top).env" bicimlerinde yol son iki noktadan sonradir
+        if _GIT_RISKLI.match(p) or hassas_mi(Path(re.split(r"[:)]", p)[-1])):
+            return True
+    return False
+
+
 def gelistirici_komutu_mu(komut: str | None) -> bool:
     k = (komut or "").strip()
-    return bool(k) and not _KABUK_OZEL.search(k) and bool(GELISTIRICI_KOMUT.match(k))
+    return (
+        bool(k)
+        and not _KABUK_OZEL.search(k)
+        and bool(GELISTIRICI_KOMUT.match(k))
+        and not _git_sizdirir_mi(k)
+    )
 
 
 class Istek(BaseModel):
@@ -238,8 +267,16 @@ def maskele(metin: str) -> str:
     return sonuc
 
 
+# Kairo'nun veri klasorleri (PolitikaMotoru kaydeder): dogrudan icindeki ayar, onay, oturum anahtari
+# dosyalari ajana kapali; alt klasorler (worktrees, indirilenler) acik kalir.
+_VERI_DIZINLERI: set[Path] = set()
+_VERI_DOSYASI = re.compile(r"\.(jsonl?|sqlite3)(\W|$)", re.I)
+
+
 def hassas_mi(p: Path) -> bool:
     """Gizli bilgi icerebilecek hedef mi? KANONIK yol uzerinde bakilir (link kacisi kapanir)."""
+    if p.parent in _VERI_DIZINLERI and _VERI_DOSYASI.search(p.name):
+        return True
     parcalar = {x.lower() for x in p.parts}
     if parcalar & {k.lower() for k in GIZLI_KLASORLER}:
         return True
@@ -292,8 +329,12 @@ EYLEM_TURLERI: dict[str, re.Pattern] = {
 }  # fmt: skip
 
 
+_CAMEL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
+
+
 def eylem_turu(istek: Istek) -> str:
-    metin = " ".join(x for x in (istek.arac, istek.ozet, istek.komut or "") if x)
+    arac = _CAMEL.sub("_", istek.arac)  # MCP adlari: sendEmail, deleteRepo
+    metin = " ".join(x for x in (arac, istek.ozet, istek.komut or "") if x)
     return next((ad for ad, d in EYLEM_TURLERI.items() if d.search(metin)), "")
 
 
@@ -474,6 +515,7 @@ class PolitikaMotoru:
         izolasyon: Callable[[], IzolasyonAdaptoru] = YokAdaptoru,
     ) -> None:
         self.veri_dizini = veri_dizini
+        _VERI_DIZINLERI.add(kanonik(veri_dizini))
         self.yonetilen = yonetilen or YonetilenPolitika.yukle(veri_dizini)
         self.onaylar = OnayDeposu(veri_dizini)
         self.izolasyon = izolasyon

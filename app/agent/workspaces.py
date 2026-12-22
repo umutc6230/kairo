@@ -159,10 +159,11 @@ class WorkspaceDeposu:
         self,
         yol: str,
         ad: str = "",
-        guven: Guven = Guven.sinirli,
+        guven: Guven | None = None,
         modeller: tuple[str, str] = ("", ""),
     ) -> CalismaAlani:
-        """Klasoru proje olarak acar (ayni kok varsa onu gunceller) ve aktif yapar."""
+        """Klasoru proje olarak acar (ayni kok varsa onu gunceller) ve aktif yapar.
+        guven verilmezse kayitli projenin guveni korunur, yeni proje sinirli acilir."""
         kok = kanonik(ham_dogrula(yol))
         if not kok.is_dir():
             raise UygulamaHatasi(f"Klasor bulunamadi: {kok}")
@@ -174,11 +175,11 @@ class WorkspaceDeposu:
                 and icinde_mi(kok, h["kokler"][0])
             ):
                 alan = CalismaAlani(**h)
-                alan.guven = guven
+                alan.guven = guven or alan.guven
                 alan.guncelleme = simdi()
                 return self.kaydet(alan, aktif=True)
         alan = CalismaAlani(
-            ad=ad or kok.name, kokler=[str(kok)], guven=guven,
+            ad=ad or kok.name, kokler=[str(kok)], guven=guven or Guven.sinirli,
             koordinator_model=modeller[0], uygulayici_model=modeller[1],
         )  # fmt: skip
         return self.kaydet(alan, aktif=True)

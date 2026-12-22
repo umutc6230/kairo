@@ -134,7 +134,7 @@ def test_eksik_arguman_ve_cokme_sonrasi_belirsiz(tmp_path) -> None:
 
 def test_ayni_mesajdaki_alt_ajanlar_uzak_modelde_paralel_calisir(tmp_path) -> None:
     """Canli testte iki alt ajan sirayla kostu; uzak modelde ayni anda kosmali."""
-    import time
+    acik = en_cok = 0  # ayni anda suren alt ajan cagrisi (sure olcumu yavas CI'da yaniltiyordu)
 
     proje = tmp_path / "proje"
     (proje / "src").mkdir(parents=True)
@@ -144,10 +144,15 @@ def test_ayni_mesajdaki_alt_ajanlar_uzak_modelde_paralel_calisir(tmp_path) -> No
         """Mesaja gore cevap verir (paralel siralamadan bagimsiz); her cagri 0.3 sn surer."""
 
         async def sohbet(self, mesajlar, **_):
-            await asyncio.sleep(0.3)
+            nonlocal acik, en_cok
             ilk = mesajlar[1]["content"] if len(mesajlar) > 1 else ""
+            cocuk = "alt ajan" in ilk
+            acik += cocuk
+            en_cok = max(en_cok, acik)
+            await asyncio.sleep(0.3)
+            acik -= cocuk
             arac_sonucu = [m for m in mesajlar if m.get("role") == "tool"]
-            if "alt ajan" in ilk:  # cocuk: once oku, sonra bitir
+            if cocuk:  # once oku, sonra bitir
                 if not arac_sonucu:
                     return {
                         "message": cagri("proje_dosya_oku", yol="src/a.py"),
@@ -170,15 +175,11 @@ def test_ayni_mesajdaki_alt_ajanlar_uzak_modelde_paralel_calisir(tmp_path) -> No
 
     runner, depo, *_ = kur(tmp_path, proje, Yonlendiren())
     runner.paralel_model = lambda: True
-    bas = time.monotonic()
     run = asyncio.run(_calistir(runner, "ikili inceleme"))
-    sure = time.monotonic() - bas
     assert run.durum is RunDurum.basarili, run.hata
     cocuklar = [depo.getir(c) for c in run.cocuklar]
     assert len(cocuklar) == 2 and all(c.durum is RunDurum.basarili for c in cocuklar)
-    # sirali: yalniz uykular 2 cocuk x 2 cagri x 0.3 = 1.2 sn + ebeveyn 0.6 = en az 1.8 sn;
-    # paralel: ~0.6 + 0.6 + sabit ek yuk (yavas makinede ~0.45 sn). 1.8 alti = cakisma kaniti.
-    assert sure < 1.8, f"alt ajanlar paralel kosmadi ({sure:.2f} sn)"
+    assert en_cok == 2, "alt ajanlar paralel kosmadi"
 
 
 def test_proje_modeli_lider_koordinator_alt_ajan_uygulayici(tmp_path) -> None:
