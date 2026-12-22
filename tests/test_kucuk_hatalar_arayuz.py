@@ -67,9 +67,12 @@ def test_karisik_sohbette_sira_zamana_gore(arayuz) -> None:  # noqa: F811
     yol.write_text(json.dumps(o), encoding="utf-8")
     arayuz.yenile()
     arayuz.s.click(f'.oturum[data-id="{oid}"]')
-    arayuz.bekle(lambda: "AJAN ISI" in arayuz.ekran())
+    beklenen = ("ILK SORU", "ILK CEVAP", "AJAN ISI", "SON SORU", "SON CEVAP")
+    arayuz.bekle(
+        lambda: all(x in arayuz.ekran() for x in beklenen)
+    )  # cevap metni sonraki karede cizilir
     e = arayuz.ekran()
-    sira = [e.index(x) for x in ("ILK SORU", "ILK CEVAP", "AJAN ISI", "SON SORU", "SON CEVAP")]
+    sira = [e.index(x) for x in beklenen]
     assert sira == sorted(sira)
 
 
