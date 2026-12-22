@@ -3,6 +3,10 @@
 Kairo icin onemli degisiklikler. En yeni en ustte. Tweet'e girmemis kayitlar "Yayinlanmamis" altinda birikir.
 
 ## Yayinlanmamis
+- Sabitlenen sohbetler, panel düzeni ve kapalı gruplar uygulama yeniden açılınca kaybolmaz.
+- "/export" ve hafıza dışa aktarma masaüstünde gerçekten dosya kaydeder.
+- Terminal uzun çıktıdan sonra da yeni satırları gösterir; Esc ile kapanan Claude Code izin penceresi yeniden sorulur.
+- Karışık sohbetlerde ajan turları mesajların arasında doğru sırada görünür; numaralı listeler kod bloğundan sonra kaldığı sayıdan sürer.
 - İş akışı: onay bekleyen ajan adımı artık başarısız sayılmaz, uygulama kapanınca yarıda kalan akış sürdürülebilir.
 - Rutin ve webhook görevleri sonradan başka projeye geçilse de kendi projesinde çalışır.
 - Türkçe Excel CSV'si ve UTF-16 metin ekleri doğru okunur; sohbet araması "İSTANBUL" yazısını "istanbul" ile bulur.

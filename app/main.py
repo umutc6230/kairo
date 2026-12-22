@@ -35,6 +35,21 @@ def bos_port() -> int:
         return s.getsockname()[1]
 
 
+def kalici_port(dizin: Path) -> int:
+    """Onceki acilisin portu, doluysa bos port: arayuzun sakladigi sabitler, paneller ve gruplar
+    adrese (porta) baglidir; port degisince kaybolur."""
+    yol = dizin / "port.json"
+    port = (json_oku(yol, None) or {}).get("port")
+    with socket.socket() as s:
+        try:
+            s.bind(("127.0.0.1", int(port)))
+            return port
+        except (OSError, OverflowError, TypeError, ValueError):
+            port = bos_port()
+    json_yaz(yol, {"port": port})
+    return port
+
+
 def _baglanti_yaz(dizin: Path, port: int, anahtar: str) -> Path:
     """VS Code / yerel araclarin calisan Kairo portunu ve oturum anahtarini bulmasi icin."""
     yol = dizin / "baglanti.json"
@@ -156,7 +171,10 @@ class PencereApi:
         sonuc = self._pencere.create_file_dialog(
             tur if tur is not None else webview.SAVE_DIALOG,
             save_filename=Path(str(ad)).name or "sohbet.md",
-            file_types=("Markdown (*.md)", "Tum dosyalar (*.*)"),
+            file_types=(
+                "JSON (*.json)" if str(ad).endswith(".json") else "Markdown (*.md)",
+                "Tum dosyalar (*.*)",
+            ),
         )
         if not sonuc:
             return ""
@@ -262,8 +280,6 @@ def main(argv: list[str] | None = None) -> int:
         logger.add(sys.stderr, level=ortam.gunluk_seviyesi)
     logger.add(dizin / "uygulama.log", level="INFO", rotation="2 MB", retention=3, encoding="utf-8")
 
-    port = args.port or ortam.port or bos_port()
-
     def kapat() -> None:  # --sunucu modunda /api/yerel/kapat ile
         sunucu.should_exit = True
 
@@ -273,6 +289,7 @@ def main(argv: list[str] | None = None) -> int:
     if acik and pencereli:
         logger.info("Kairo zaten acik; penceresi one getirildi.")
         return 0
+    port = args.port or ortam.port or (kalici_port(dizin) if kilit else bos_port())
     # shortcut: penceresiz Kairo sonradan kapanirsa arka isler yeniden baslatinca surer
     fastapi_app = uygulama_olustur(
         dizin,

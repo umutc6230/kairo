@@ -4,7 +4,7 @@ import { ikon, ikonlariYerlestir } from "./ikonlar.js";
 import { kacir, md } from "./md.js";
 import { diffGoster, reviewYap } from "./inceleme.js";
 import { arayuzKarti, onizlemeKarti } from "./gorsel_kartlar.js";
-import { $, $$, api, bildir, durum, el, modal, onayla, sayi, sseOku } from "./ortak.js";
+import { $, $$, api, bildir, dosyaIndir, durum, el, modal, onayla, sayi, sseOku } from "./ortak.js";
 import { masaustuBildirimi } from "./ayarlar2.js";
 
 // ---- bildirim: durum gecislerinde (onay istendi, rutin bitti) Windows bildirimi ----
@@ -23,13 +23,15 @@ function bildirimGerekirse(r) {
 const gosterilenCc = new Set();
 function ccOnayKarti(o) {
   gosterilenCc.add(o.id);
+  let kararVerildi = false;
   if (durum.ayarlar?.bildirim_onay) masaustuBildirimi("Claude Code onay istiyor", o.arac.slice(3));
   const karar = (onay, kapsam = "tek") => async (kapat) => {
-    try { await api(`/api/onaylar/${o.id}`, { method: "POST", govde: { onayla: onay, kapsam } }); } catch (e) { bildir(e.message, "hata"); }
+    try { await api(`/api/onaylar/${o.id}`, { method: "POST", govde: { onayla: onay, kapsam } }); kararVerildi = true; } catch (e) { bildir(e.message, "hata"); }
     kapat();
   };
   modal({
     baslik: "Claude Code izin istiyor",
+    kapaninca: () => { if (!kararVerildi) gosterilenCc.delete(o.id); }, // CLI hala bekliyor: yeniden sor
     icerik: `<p><b>${kacir(o.arac.slice(3))}</b> (${kacir(o.yan_etki)})</p><pre class="kod">${kacir(o.ozet || "")}</pre>`,
     dugmeler: [
       { metin: "Reddet", eylem: karar(false) },
@@ -593,15 +595,7 @@ export function gorevRaporEylemleriniBagla(kap, r) {
     try {
       if (navigator.share) {
         await navigator.share({ title: r.hedef, text: metin });
-      } else if (window.pywebview?.api?.dosya_kaydet) {
-        await window.pywebview.api.dosya_kaydet(ad, metin);
-      } else {
-        const a = document.createElement("a");
-        a.download = ad;
-        a.href = URL.createObjectURL(new Blob([metin], { type: "text/markdown" }));
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-      }
+      } else await dosyaIndir(ad, metin);
     } catch (e) {
       if (e.name !== "AbortError") bildir(e.message, "hata");
     }

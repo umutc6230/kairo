@@ -178,7 +178,9 @@ class OturumDeposu:
     def ajan_run_ekle(self, oturum_id: str, run: str, metin: str) -> Oturum:
         oturum = self.getir(oturum_id)
         if not any(k.get("run") == run for k in oturum.ajan_runlari):
-            oturum.ajan_runlari.append({"run": str(run)[:64], "metin": str(metin)[:4000]})
+            oturum.ajan_runlari.append(
+                {"run": str(run)[:64], "metin": str(metin)[:4000], "zaman": simdi()}
+            )
             oturum = self.kaydet(oturum)
         return oturum
 

@@ -95,9 +95,9 @@ async function tmIzle() {
   clearTimeout(tmZamanlayici);
   if (!tmIs) return;
   try {
-    const r = await api(`/api/komutlar/${tmIs.id}`);
-    const yeni = r.cikti.slice(tmIs.okunan);
-    tmIs.okunan = r.cikti.length;
+    const r = await api(`/api/komutlar/${tmIs.id}?satirdan=${tmIs.okunan}`);
+    const yeni = r.cikti;
+    tmIs.okunan = r.toplam_satir;
     if (yeni) tmYaz(yeni.endsWith("\n") ? yeni : `${yeni}\n`);
     if (r.durum !== "calisiyor") {
       tmYaz(`[${r.durum}${r.cikis_kodu != null ? `, çıkış ${r.cikis_kodu}` : ""}]\n`);

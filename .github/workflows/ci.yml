@@ -3,11 +3,12 @@ name: CI
 on:
   push:
     branches: [main, "feature/**"]
+  workflow_call:  # release.yml yayindan once ayni testleri kosar
   pull_request:  # pull_request_target DEGIL: PR kodu ayricalikli baglamda calismaz
 permissions:
   contents: read
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   test:

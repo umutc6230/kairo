@@ -116,6 +116,15 @@ export function bildir(metin, tur = "bilgi", sureMs = 4500) {
 let modalSayac = 0;
 const ODAKLANABILIR = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), iframe, [tabindex]:not([tabindex="-1"])';
 
+/** Metni dosyaya kaydeder; masaustu penceresi <a download> desteklemez. Vazgecilirse "" doner. */
+export async function dosyaIndir(ad, metin) {
+  if (window.pywebview?.api?.dosya_kaydet) return window.pywebview.api.dosya_kaydet(ad, metin);
+  const url = URL.createObjectURL(new Blob([metin], { type: "text/plain" }));
+  Object.assign(document.createElement("a"), { href: url, download: ad }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  return ad;
+}
+
 export function modal({ baslik, icerik, dugmeler = [], genis = false, kapaninca }) {
   const baslikId = `modal-baslik-${++modalSayac}`;
   const onceki = document.activeElement; // kapaninca odak buraya doner

@@ -4,7 +4,7 @@ import { ayarlarAc } from "./ayarlar.js";
 import { diffAc } from "./gorevler.js";
 import { diffGoster, reviewYap } from "./inceleme.js";
 import { kacir } from "./md.js";
-import { $, $$, api, bildir, durum, el, modal, oturumBasligi, sayi } from "./ortak.js";
+import { $, $$, api, bildir, dosyaIndir, durum, el, modal, oturumBasligi, sayi } from "./ortak.js";
 import { projeAc, projeDurumu, projeYenile } from "./proje.js";
 import { maliyetPanosuAc } from "./sagpanel.js";
 import { ozelKomutListesi, pluginKomutuMu, uzantiKomutlariniYukle, uzantiKomutuMu } from "./uzantilar.js";
@@ -282,10 +282,7 @@ async function disaAktar() {
     const adimlar = g.adimlar.filter((a) => a.arac !== "plan_guncelle").map((a) => `- ${a.no}. ${a.arac} ${a.dosya || a.argumanlar?.komut || a.argumanlar?.yol || ""} (${a.durum})`);
     if (adimlar.length) metin += `\n${adimlar.join("\n")}\n`;
   }
-  const url = URL.createObjectURL(new Blob([metin], { type: "text/markdown" }));
-  Object.assign(document.createElement("a"), { href: url, download: `sohbet-${durum.oturumId}.md` }).click();
-  setTimeout(() => URL.revokeObjectURL(url), 5000);
-  return bildir("Sohbet indirildi.", "basari", 1500);
+  if (await dosyaIndir(`sohbet-${durum.oturumId}.md`, metin)) bildir("Sohbet indirildi.", "basari", 1500);
 }
 
 /** "/" onerileri: yerlesik + uzanti + ozel/plugin komutlari. */
