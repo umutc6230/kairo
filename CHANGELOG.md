@@ -3,6 +3,10 @@
 Kairo icin onemli degisiklikler. En yeni en ustte. Tweet'e girmemis kayitlar "Yayinlanmamis" altinda birikir.
 
 ## Yayinlanmamis
+- Sessiz veri kayıpları giderildi: "Düzenle" kutuyu boşaltınca iptal olur, cevap akarken sohbete tıklamak cevabı silmez, sıradaki mesaj taslağın üstüne yazılmaz ve silinen ajan turları geri gelmez.
+- Dosya taşımayı geri almak kullanıcının sonraki değişikliğini korur; bozuk bir sohbet diğerlerinin yedeğini engellemez; bozuk ayar/veri dosyasının kopyası üstüne yazılmadan saklanır.
+- Model Mağazası aynı adlı görüntü modülü (mmproj) olan modellerin dosyalarını artık birbirine karıştırmaz.
+- Bellek azken `/komut`, `!kabuk` ve `#not` beklemeden çalışır.
 - RAM yöneticisi normal kapatma ve ayrı zorlama onayı kullanıyor. Yalnızca gönderilmiş ve değişmemiş taslaklar iptal edilebilir kuyrukta bekliyor.
 - Sohbet ve ajan harcamaları ortak SQLite kaydından hesaplanıyor. Kopyalama ve silme bütçeyi değiştirmiyor.
 - Ayarlara gizlilik, model denetimi, isteğe bağlı otomatik sohbet yedekleri ve kopya olarak geri yükleme eklendi.
