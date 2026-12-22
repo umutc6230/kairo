@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import time
 
 import httpx
 import pytest
@@ -77,6 +78,7 @@ def test_bozuk_sohbet_digerlerinin_yedegini_engellemez(tmp_path):
     y = Yedekler(depo)
     for _ in range(7):
         assert y.olustur() == 0
+        time.sleep(0.02)  # ad zaman damgasidir; Windows saati ~15 ms adimla ilerler
     depo._yol(bozuk.id).write_text('{"id": "yarim', encoding="utf-8")
     assert y.olustur() == 1
     # bozuk sohbetin son saglam kopyasi eski yedeklerde: bozukken eski yedek silinmez
