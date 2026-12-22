@@ -139,7 +139,12 @@ let oturumIstekSayaci = 0;
 async function oturumAc(id, kaydetme = false) {
   if (!kaydetme) return git({ tur: "oturum", id });
   const istekNo = ++oturumIstekSayaci;
-  if (akisVar() && durum.oturumId !== id) durdur();
+  if (akisVar() && durum.oturumId === id) { // cevap akiyor: yeniden cizmek canli cevabi ekrandan silerdi
+    gorunumGoster("sohbet");
+    baslikAyarla((durum.oturumlar || []).find((o) => o.id === id)?.baslik);
+    return;
+  }
+  if (akisVar()) durdur();
   try {
     const o = await api(`/api/oturumlar/${id}`);
     if (istekNo !== oturumIstekSayaci) return;

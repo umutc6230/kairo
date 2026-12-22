@@ -130,15 +130,19 @@ class CheckpointDeposu:
         satirlar = []
         for d in k.dosyalar:
             p = Path(d.yol)
-            simdiki = dosya_hashi(p)
-            cakisma = simdiki != d.sonra_hash
+            cakisma = self._cakisma(d, p)
+            klasor = d.islem is Islem.tasi and d.once_hash is None
             satirlar.append(
                 {
                     "yol": d.yol,
                     "islem": str(d.islem),
                     "cakisma": cakisma,
                     "durum": ("ajandan sonra degismis" if cakisma else "geri alinabilir"),
-                    "geri_donus": "silinecek" if d.once_hash is None else "eski icerik yazilacak",
+                    "geri_donus": "eski yerine tasinacak"
+                    if klasor
+                    else "silinecek"
+                    if d.once_hash is None
+                    else "eski icerik yazilacak",
                 }
             )
         return {
@@ -149,6 +153,18 @@ class CheckpointDeposu:
             "dosyalar": satirlar,
             "cakisma_var": any(s["cakisma"] for s in satirlar),
         }
+
+    @staticmethod
+    def _cakisma(d: DosyaDurumu, p: Path) -> bool:
+        """Dosya ajandan sonra degismis mi? Tasimada asil icerik HEDEFTEDIR, ona da bakilir."""
+        if d.islem is Islem.tasi and d.hedef:
+            hedef = Path(d.hedef)
+            if p.exists():
+                return True
+            if d.once_hash is None:  # klasor: icerik hash'i yok, oldugu gibi geri tasinir
+                return not hedef.is_dir()
+            return hedef.exists() and dosya_hashi(hedef) != d.once_hash
+        return dosya_hashi(p) != d.sonra_hash
 
     def geri_al(self, checkpoint_id: str, yollar: list[str] | None = None) -> dict:
         """Secili dosyalari (ya da hepsini) geri alir. Cakisan dosyaya DOKUNULMAZ."""
@@ -162,7 +178,7 @@ class CheckpointDeposu:
             if istenen is not None and str(p) not in istenen:
                 atlanan.append(d.yol)
                 continue
-            if dosya_hashi(p) != d.sonra_hash:
+            if self._cakisma(d, p):
                 cakisan.append(d.yol)  # kullanicinin degisikligi: USTUNE YAZMA
                 continue
             try:
@@ -239,10 +255,12 @@ class CheckpointDeposu:
         return {"yol": d.yol, "geri_alinan_bloklar": sorted(secili), "kalan": toplam - len(secili)}
 
     def _tek_geri_al(self, d: DosyaDurumu, p: Path) -> None:
-        if d.once_hash is None:  # dosya ajan tarafindan olusturulmustu
-            p.unlink(missing_ok=True)
-            if d.islem is Islem.tasi and d.hedef:
-                Path(d.hedef).unlink(missing_ok=True)
+        if d.once_hash is None:
+            if d.islem is Islem.tasi and d.hedef:  # klasor tasimasi
+                p.parent.mkdir(parents=True, exist_ok=True)
+                Path(d.hedef).rename(p)
+            else:  # dosya ajan tarafindan olusturulmustu
+                p.unlink(missing_ok=True)
             return
         kopya = self.dizin / (d.once_kopya or "")
         if not kopya.is_file():

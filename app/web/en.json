@@ -1,4 +1,7 @@
 {
+ "Ek yükleniyor, bitince tekrar gönder.": "The attachment is still uploading. Send again when it finishes.",
+ "Cevap sürerken sohbet temizlenemez.": "You can't clear the chat while a reply is in progress.",
+ "Okunamadığı için yedeğe alınmayan sohbet sayısı": "Unreadable chats left out of the backup",
  "\"{0}\" ({1} GB) Ollama'dan kalıcı olarak silinecek. Yeniden kullanmak için tekrar indirmen gerekir.": "\"{0}\" ({1} GB) will be permanently deleted from Ollama. You'll need to download it again to use it.",
  "\"{0}\" dosyaları{1}": "\"{0}\" files{1}",
  "\"{0}\" işinin dalı ({1}) GitHub'a gönderilsin, PR açılsın{2} mı?": "Push the branch ({1}) of \"{0}\" to GitHub and open a PR{2}?",

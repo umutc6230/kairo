@@ -174,11 +174,22 @@ class AjanDosyaAraclari:
         bas = max(1, int(baslangic_satir))
         adet = max(1, min(int(satir_sayisi), MAX_SATIR))
         dilim = satirlar[bas - 1 : bas - 1 + adet]
-        numarali = "\n".join(
-            f"{bas + i:>6}\t{s[:MAX_SATIR_KARAKTER]}" for i, s in enumerate(dilim)
-        )[:MAX_OKUMA_KARAKTER]
-        son = bas + len(dilim) - 1
+        # karakter siniri TAM satirda keser: kesik icerik "tamami geldi" gibi bildirilirse model
+        # gormedigi satirlari dogru hash ile silebiliyordu
+        satir_metni: list[str] = []
+        uzunluk = 0
+        for i, s in enumerate(dilim):
+            satir = f"{bas + i:>6}\t{s[:MAX_SATIR_KARAKTER]}"
+            uzunluk += len(satir) + 1
+            if satir_metni and uzunluk > MAX_OKUMA_KARAKTER:
+                break
+            satir_metni.append(satir)
+        numarali = "\n".join(satir_metni)
+        son = bas + len(satir_metni) - 1
         kesildi = son < toplam
+        kisaltilan = [
+            bas + i for i, s in enumerate(dilim[: len(satir_metni)]) if len(s) > MAX_SATIR_KARAKTER
+        ]
         return {
             "dosya": str(p),
             "goreli": self.kapsam.goreli(p),
@@ -190,6 +201,8 @@ class AjanDosyaAraclari:
             "truncated": kesildi,
             "sonraki_satir": son + 1 if kesildi else None,
             "icerik": numarali,
+            # yalniz basi gosterilen cok uzun satirlar: model gerisini gormedigini bilsin
+            **({"kisaltilan_satirlar": kisaltilan} if kisaltilan else {}),
             # yazma/yama/silme araclari bunu `beklenen_hash` olarak ister (bayat yazimi onler)
             "hash": icerik_hashi(veri),
         }
