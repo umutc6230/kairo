@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import hmac
+import inspect
 import secrets
 import shutil
 import subprocess
@@ -541,6 +542,9 @@ def uygulama_olustur(
 
     ajan.model_denetle = _ajan_model_denetle
 
+    def _proje_kimligi(alan: CalismaAlani) -> str:
+        return alan.id if alan.id != VARSAYILAN_ALAN_ID else ""
+
     def _proje_modeli(rol: str) -> dict:
         alan = sohbet.aktif_alan()
         ozel = getattr(alan, f"{rol}_model")
@@ -549,7 +553,7 @@ def uygulama_olustur(
             "model_sabit": bool(ozel),
             "model_rol": rol,
             "uygulayici_model": alan.uygulayici_model if rol == "koordinator" else "",
-            "proje_id": alan.id if alan.id != VARSAYILAN_ALAN_ID else "",
+            "proje_id": _proje_kimligi(alan),
         }
 
     ajan.dersler = DersDefteri(veri_dizini)
@@ -1006,6 +1010,7 @@ def uygulama_olustur(
                 [],
                 Butce(max_adim=z.max_adim),
                 model=ayarlar.oku().aktif_model,
+                proje_id=_proje_kimligi(alan),
             )
             zamanlayici.baslatildi(t, run.id)
         except Exception as e:  # noqa: BLE001
@@ -1241,6 +1246,7 @@ def uygulama_olustur(
                 [],
                 Butce(max_adim=w.max_adim),
                 model=ayarlar.oku().aktif_model,
+                proje_id=_proje_kimligi(alan),
             )
             w = webhooklar.getir(wid)
             w.son_run = run.id
@@ -1299,21 +1305,17 @@ def uygulama_olustur(
             zd.cancel()
         if ad_:
             ad_.cancel()
-        telegram.durdur()
-        await uzak_sunucu.kapat()
-        await ajan.kapat()
-        mcp.kapat()
-        uzantilar.kapat()
-        kisayol_tutucu[0].kapat()
-        for kz in sohbet.kod_zekasi.values():
-            kz.kapat()
+        adimlar: list[Callable[[], Any]] = [
+            telegram.durdur, uzak_sunucu.kapat, ajan.kapat, mcp.kapat, uzantilar.kapat,
+            kisayol_tutucu[0].kapat, *(kz.kapat for kz in sohbet.kod_zekasi.values()),
+            komutlar.hepsini_durdur, agecidi.durdur, yonetici.kapat, magaza.kapat, ollama.kapat,
+        ]  # fmt: skip
         if sohbet.tarayici.acik_mi():
-            await asyncio.to_thread(sohbet.tarayici.kapat)
-        await komutlar.hepsini_durdur()
-        await agecidi.durdur()
-        await yonetici.kapat()
-        await magaza.kapat()
-        await ollama.kapat()
+            adimlar.insert(0, lambda: asyncio.to_thread(sohbet.tarayici.kapat))
+        for adim in adimlar:  # biri patlarsa kalanlar (or. llama-server) acik kalmasin
+            with logger.catch(message="Kapanis adimi tamamlanamadi"):
+                if inspect.isawaitable(sonuc := adim()):
+                    await sonuc
 
     app = FastAPI(title=URUN_ADI, version=__version__, lifespan=omur)
     app_tutucu.append(app)
@@ -1493,6 +1495,7 @@ def uygulama_olustur(
         superajan_tick=_superajan_tick,
         ajan_dagit=_ajan_dagit,
         rutin_hedefi=_rutin_hedefi,
+        proje_kimligi=_proje_kimligi,
         webhook_isle=_webhook_isle,
     )
 

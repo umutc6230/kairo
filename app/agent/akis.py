@@ -97,7 +97,9 @@ def sira(adimlar: list[AkisAdimi]) -> list[AkisAdimi]:
     return sonuc
 
 
-AjanCalistir = Callable[[str], Awaitable[tuple[str, str, str]]]  # hedef -> (durum, ozet, run_id)
+# (hedef[, surdurulecek run_id]) -> (durum, ozet, run_id)
+AjanCalistir = Callable[..., Awaitable[tuple[str, str, str]]]
+BEKLEYEN_RUN = ("onay_bekliyor", "karar_bekliyor", "cevap_bekliyor", "duraklatildi")
 KomutCalistir = Callable[[str], dict]  # komut -> komut_calistir sonucu
 
 
@@ -152,8 +154,13 @@ async def calistir(akis: Akis, depo: AkisDeposu, ajan: AjanCalistir, komut: Komu
             a.durum = "calisiyor"
             depo.kaydet(akis)
             if a.tur == "ajan":
-                durum, ozet, run_id = await ajan(a.hedef)
-                a.run_id = run_id
+                durum, ozet, a.run_id = await ajan(a.hedef, *([a.run_id] if a.run_id else []))
+                if durum in BEKLEYEN_RUN:  # kullaniciyi bekliyor: basarisizlik degil
+                    a.durum, a.deneme = "onay_bekliyor", a.deneme - 1
+                    a.sonuc = "Ajan görevi seni bekliyor; görevi yanıtlayıp akışı devam ettir."
+                    akis.durum = "onay_bekliyor"
+                    depo.kaydet(akis)
+                    return akis
                 basarili = durum == "basarili"
                 a.sonuc = ozet[:1000]
             else:
@@ -172,6 +179,7 @@ async def calistir(akis: Akis, depo: AkisDeposu, ajan: AjanCalistir, komut: Komu
             if a.deneme > a.tekrar:
                 a.durum = "basarisiz"
                 break
+            a.run_id = ""  # yeniden deneme yeni gorev acar
         depo.kaydet(akis)
     akis.durum = "basarisiz" if any(x.durum == "basarisiz" for x in akis.adimlar) else "basarili"
     depo.kaydet(akis)

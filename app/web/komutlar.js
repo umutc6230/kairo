@@ -303,7 +303,7 @@ const AKIS_ORNEK = JSON.stringify({ ad: "duzelt ve test et", adimlar: [
   { id: "duzelt", tur: "ajan", hedef: "testleri gecirecek duzeltmeyi yap" },
   { id: "test", tur: "komut", komut: "python -m pytest -q", bagimli: ["duzelt"], tekrar: 1 },
 ] }, null, 1);
-const AKIS_TR = { bekliyor: "bekliyor", calisiyor: "çalışıyor", onay_bekliyor: "onay bekliyor", basarili: "başarılı", basarisiz: "başarısız", atlandi: "atlandı" };
+const AKIS_TR = { bekliyor: "bekliyor", calisiyor: "çalışıyor", onay_bekliyor: "onay bekliyor", basarili: "başarılı", basarisiz: "başarısız", atlandi: "atlandı", yarim: "yarıda kaldı" };
 
 async function akisSablonHizli(arg) {
   const metin = arg.trim();
@@ -363,7 +363,7 @@ function akisPenceresi() {
       <div class="dugme-sira"><button class="btn ana" data-baslat>Başlat</button><button class="btn" data-sablon-kaydet>Şablon olarak kaydet</button><button class="btn" data-yenile>Yenile</button></div>
       ${liste.map((a) => `<div class="kart"><div class="kart-baslik"><b>${kacir(a.ad)}</b><span class="rozet">${kacir(AKIS_TR[a.durum] || a.durum)}</span></div>
         <ul class="plan-liste">${a.adimlar.map((x) => `<li>${kacir(x.id)} <code>${kacir(x.tur)}</code> <span class="soluk kucuk">${kacir(AKIS_TR[x.durum] || x.durum)}${x.deneme > 1 ? ` · ${kacir(x.deneme)} deneme` : ""}${x.sonuc ? ` · ${kacir(x.sonuc.slice(0, 120))}` : ""}</span></li>`).join("")}</ul>
-        ${a.durum === "onay_bekliyor" ? `<button class="btn" data-devam="${kacir(a.id)}">Onayladım, devam et</button>` : ""}</div>`).join("") || '<div class="soluk">Henüz akış yok.</div>'}`;
+        ${["onay_bekliyor", "yarim"].includes(a.durum) ? `<button class="btn" data-devam="${kacir(a.id)}">${a.durum === "yarim" ? "Kaldığı yerden sürdür" : "Onayladım, devam et"}</button>` : ""}</div>`).join("") || '<div class="soluk">Henüz akış yok.</div>'}`;
     kap.querySelector("[data-baslat]").onclick = async () => {
       let veri;
       try { veri = JSON.parse(kap.querySelector("textarea").value); } catch { bildir("Geçersiz JSON.", "hata"); return; }

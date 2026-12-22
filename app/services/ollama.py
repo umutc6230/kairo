@@ -224,6 +224,7 @@ class Ollama:
             headers={"HX-Request": "true", "User-Agent": "Kairo"},
         )  # fmt: skip
         self._surec: subprocess.Popen | None = None
+        self._baslatma = asyncio.Lock()
         self.indirmeler: dict[str, Indirme] = {}
         self.yetenekler: dict[str, dict] = {}  # ad -> {araclar, goruntu, dusunme, baglam}
 
@@ -245,6 +246,10 @@ class Ollama:
         return None if "kairo" in j else j.get("version")
 
     async def baslat(self) -> dict:
+        async with self._baslatma:  # ayni anda gelen istekler ikinci "serve" acmasin
+            return await self._baslat()
+
+    async def _baslat(self) -> dict:
         if s := await self.surum():
             return {"calisiyor": True, "surum": s}
         exe = self.exe()

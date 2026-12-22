@@ -20,6 +20,11 @@ def simdi() -> str:
 PR_LINK = re.compile(r"https://github\.com/[\w.-]+/[\w.-]+/pull/\d+")
 
 
+def _ara_kucult(s: str) -> str:
+    """Aramada İ, I, ı ve i ayni harf sayilir (Turkce ve Ingilizce yazim birlikte)."""
+    return s.translate({0x130: "i", 0x49: "i", 0x131: "i"}).lower()
+
+
 def _prlar(mesajlar: list[dict]) -> list[str]:
     """Oturumda gecen GitHub PR linkleri (kenar cubugundaki PR rozeti; en fazla 9)."""
     gorulen: dict[str, None] = {}
@@ -198,7 +203,7 @@ class OturumDeposu:
         return self.kaydet(oturum)
 
     def liste(self, arama: str = "") -> list[dict]:
-        aranan = arama.strip().lower()
+        aranan = _ara_kucult(arama.strip())
         sonuc = []
         for yol in self.dizin.glob("*.json"):
             try:
@@ -215,8 +220,10 @@ class OturumDeposu:
                 continue
             if (
                 aranan
-                and aranan not in ham.get("baslik", "").lower()
-                and not any(aranan in m.get("metin", "").lower() for m in ham.get("mesajlar", []))
+                and aranan not in _ara_kucult(ham.get("baslik", ""))
+                and not any(
+                    aranan in _ara_kucult(m.get("metin", "")) for m in ham.get("mesajlar", [])
+                )
             ):
                 continue
             sonuc.append(

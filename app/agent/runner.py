@@ -806,6 +806,17 @@ class AgentRunner:
         run.kuyruk.append(metin.strip()[:4000])
         return self.depo.kaydet(run)
 
+    def _bitmeden_mesaj_geldi(self, run: Run) -> bool:
+        """Son model cagrisi surerken yazilan mesaj biten gorevde kaybolmasin: gorev surer."""
+        if (
+            run.durum not in (RunDurum.basarili, RunDurum.dogrulanmadi)
+            or not self._gelen.get(run.id)
+            or run.id in self._iptal
+        ):
+            return False
+        run.durum, run.hata = RunDurum.calisiyor, ""
+        return True
+
     async def duraklat(self, run_id: str) -> Run:
         self.depo.getir(run_id)
         self._duraklat.add(run_id)
@@ -1150,6 +1161,8 @@ class AgentRunner:
                     )})  # fmt: skip
                 # 1) bekleyen arac adimlari (onay sonrasi, tekrarla, yarim kalan sira)
                 if await self._bekleyenleri_isle(run, isleyiciler):
+                    if self._bitmeden_mesaj_geldi(run):
+                        continue
                     break  # onay bekleniyor ya da gorev bitti
                 if run.durum is not RunDurum.calisiyor:
                     break
@@ -1224,6 +1237,8 @@ class AgentRunner:
                         run.sonuc = Sonuc(ozet=icerik.strip(), kanit=[], dogrulandi=True)
                         run.durum = RunDurum.basarili
                         run.hata = ""
+                        if self._bitmeden_mesaj_geldi(run):
+                            continue
                         self.depo.kaydet(run)
                         break
                     run.ilerlemesiz += 1
@@ -2119,9 +2134,9 @@ async def olay_akisi(
                     yield {"tur": "delta", "meta": meta, "adimlar": degisen}
                 onceki_ozet = ozet
                 onceki_adimlar = list(yeni_adimlar)
-        elif run.guncelleme != son:
-            son = run.guncelleme
-            yield {"tur": "run", "run": run.ozet()}
+        elif (ozet := run.ozet()) != onceki_ozet:  # guncelleme saniyelik: tek basina yetmez
+            onceki_ozet = ozet
+            yield {"tur": "run", "run": ozet}
         if run.durum in BITMIS:
             return
         await asyncio.sleep(aralik)

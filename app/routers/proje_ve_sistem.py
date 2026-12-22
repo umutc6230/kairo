@@ -806,8 +806,8 @@ def router_olustur(b: Any) -> APIRouter:
         return b.komutlar.ozet(is_)
 
     @r.get("/api/komutlar/{is_id}")
-    async def komut_getir(is_id: str) -> dict:
-        return b.komutlar.ozet(b.komutlar.getir(is_id))
+    async def komut_getir(is_id: str, satirdan: int = 0) -> dict:
+        return b.komutlar.ozet(b.komutlar.getir(is_id), satirdan=satirdan)
 
     @r.post("/api/komutlar/{is_id}/durdur")
     async def komut_durdur_ucu(is_id: str) -> dict:
