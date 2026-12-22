@@ -20,6 +20,7 @@ import weakref
 from collections import deque
 from collections.abc import Callable
 from datetime import datetime
+from itertools import islice
 from pathlib import Path
 
 from pydantic import BaseModel, Field
@@ -51,6 +52,7 @@ async def run_komutlarini_durdur(run_id: str) -> int:
 
 VARSAYILAN_TIMEOUT = 120
 MAX_TIMEOUT = 900
+MAX_TERMINAL_TIMEOUT = 3600  # kullanicinin terminal panelindeki komut
 MAX_CIKTI_KARAKTER = 30000  # modele verilen
 MAX_GIRDI = 10000
 SPOOL_SATIR = 2000  # arka plan isinde saklanan son satir sayisi
@@ -104,12 +106,19 @@ class KomutIsi:
         self.durum = durum
         self.surec: asyncio.subprocess.Process | None = None
         self.satirlar: deque[str] = deque(maxlen=SPOOL_SATIR)
+        self.toplam_satir = 0  # dusen eski satirlar dahil
         self._is_nesnesi: int | None = None
         self._gorev: asyncio.Task | None = None
         self._bitti = asyncio.Event()
 
-    def cikti(self) -> str:
-        return "\n".join(self.satirlar)
+    def ekle(self, satir: str) -> None:
+        self.satirlar.append(satir)
+        self.toplam_satir += 1
+
+    def cikti(self, satirdan: int = 0) -> str:
+        """satirdan: daha once okunan satir sayisi; yalniz sonrasi doner."""
+        dusen = self.toplam_satir - len(self.satirlar)
+        return "\n".join(islice(self.satirlar, max(0, satirdan - dusen), None))
 
     async def durdur(self) -> bool:
         """Tum process-tree'yi sonlandirir. 5 sn icinde olmezse zorla oldurur."""
@@ -209,7 +218,8 @@ class KomutServisi:
             komut, cwd, kok or cwd
         )  # kullanilamazsa UygulamaHatasi (sessiz dusus yok)
         self._yer_ac()
-        timeout = max(1, min(int(timeout), MAX_TIMEOUT))
+        sinir = MAX_TERMINAL_TIMEOUT if sahip == "terminal" else MAX_TIMEOUT
+        timeout = max(1, min(int(timeout), sinir))
         is_ = KomutIsi(
             KomutDurumu(
                 komut=komut, cwd=str(cwd), arka_plan=arka_plan, izolasyon=adaptor.ad, sahip=sahip
@@ -250,14 +260,14 @@ class KomutServisi:
         except TimeoutError:
             await is_.durdur()
             is_.durum.durum = "zaman_asimi"
-            is_.satirlar.append(f"[{timeout} sn zaman asimi: surec ve alt surecleri durduruldu]")
+            is_.ekle(f"[{timeout} sn zaman asimi: surec ve alt surecleri durduruldu]")
         except asyncio.CancelledError:
             await is_.durdur()
             is_.durum.durum = "durduruldu"
             raise
         except OSError as e:
             is_.durum.durum = "hata"
-            is_.satirlar.append(f"[okuma hatasi: {e}]")
+            is_.ekle(f"[okuma hatasi: {e}]")
         finally:
             is_._job_kapat()
             is_.durum.sure_sn = round(asyncio.get_running_loop().time() - bas, 2)
@@ -275,9 +285,9 @@ class KomutServisi:
             tampon += parca
             while b"\n" in tampon:
                 satir, tampon = tampon.split(b"\n", 1)
-                is_.satirlar.append(satir.decode("utf-8", errors="replace").rstrip("\r"))
+                is_.ekle(satir.decode("utf-8", errors="replace").rstrip("\r"))
         if tampon:
-            is_.satirlar.append(tampon.decode("utf-8", errors="replace").rstrip("\r"))
+            is_.ekle(tampon.decode("utf-8", errors="replace").rstrip("\r"))
 
     async def girdi_gonder(self, is_id: str, metin: str) -> dict:
         """Calisan arka plan isinin stdin'ine yazar (satir sonu yoksa eklenir)."""
@@ -309,15 +319,16 @@ class KomutServisi:
         is_.durum.durum = "durduruldu"
         return self.ozet(is_)
 
-    def ozet(self, is_: KomutIsi, tam: bool = False) -> dict:
+    def ozet(self, is_: KomutIsi, tam: bool = False, satirdan: int = 0) -> dict:
         cikti, kesildi = _kirp(
-            sirlar.maskele(is_.cikti()), MAX_CIKTI_KARAKTER if not tam else 10**9
+            sirlar.maskele(is_.cikti(satirdan)), MAX_CIKTI_KARAKTER if not tam else 10**9
         )
         return {
             **is_.durum.model_dump(mode="json"),
             "cikti": cikti,
             "truncated": kesildi,
             "satir_sayisi": len(is_.satirlar),
+            "toplam_satir": is_.toplam_satir,
         }
 
     async def hepsini_durdur(self) -> None:

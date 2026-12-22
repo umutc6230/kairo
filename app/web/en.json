@@ -1,4 +1,7 @@
 {
+ "yarıda kaldı": "interrupted",
+ "Kaldığı yerden sürdür": "Resume where it stopped",
+ "Ajan görevi seni bekliyor; görevi yanıtlayıp akışı devam ettir.": "The agent task is waiting for you; answer it, then resume the workflow.",
  "Cevap yarıda kaldı: ücretin bir kısmı liste fiyatından tahmin edildi": "The answer was cut off: part of the cost is estimated from list prices",
  "Gizli bilgi içerebildiği için içeriği gösterilmeyen dosyalar": "Files whose content is hidden because they may contain secrets",
  "Yeniden onay gerekli": "Needs approval again",

@@ -46,9 +46,10 @@ export async function isEmirleriCiz() {
   const once = v.isler.filter((x) => ONCE.includes(x.asama));
   const suren = v.isler.filter((x) => ["calisiyor", "sirada"].includes(x.asama));
   const biten = v.isler.filter((x) => !ONCE.includes(x.asama) && !["calisiyor", "sirada"].includes(x.asama));
+  const bitenAcik = $("details", kap)?.open; // 3 sn'de bir yenilenir: acilan bolum acik kalsin
   kap.innerHTML = `${once.length || suren.length ? `<div class="ek-liste">${[...once, ...suren].map(satir).join("")}</div>`
     : '<div class="soluk kucuk ek-bos">Açık iş emri yok. "Yeni iş emri" ile bir işi ayrı bir dalda ajana yaptırabilirsin; bitince incelersin, istersen ana dala birleştirirsin.</div>'}
-    ${biten.length ? `<details class="ek-ekle"><summary>Bitenler <span class="soluk kucuk">${biten.length}</span></summary><div class="ek-liste">${biten.map(satir).join("")}</div></details>` : ""}`;
+    ${biten.length ? `<details class="ek-ekle"${bitenAcik ? " open" : ""}><summary>Bitenler <span class="soluk kucuk">${biten.length}</span></summary><div class="ek-liste">${biten.map(satir).join("")}</div></details>` : ""}`;
   ikonlariBagla(kap, v.isler);
 }
 

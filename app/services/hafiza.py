@@ -9,10 +9,13 @@
 from __future__ import annotations
 
 import re
+import threading
 import uuid
+from collections.abc import Callable
 from datetime import date, datetime
+from functools import wraps
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -24,6 +27,7 @@ from app.services.depo import json_oku, json_yaz
 MAX_KAYIT = 300
 MAX_SISTEM_KAYDI = 6  # Ogrenen sistem C: ilgiye gore en iyi 6
 MAX_SISTEM_KARAKTER = 800
+MAX_NOT_KARAKTER = 300  # sistem isteminde tek nottan en fazla bu kadari
 MAX_DAYANAK = 4
 _KELIME = re.compile(r"[a-z0-9çğıöşü_]{3,}")
 YARGILAR = ("yararli", "eski", "yanlis")
@@ -81,9 +85,21 @@ def _sir_yok(metin: str) -> str:
     return metin
 
 
+def _kilitli(f: Callable) -> Callable:
+    """Oku-degistir-yaz tek seferde: ajan is parcaciginda, kullanici API'de yazar."""
+
+    @wraps(f)
+    def sar(self: HafizaDeposu, *a: Any, **k: Any) -> Any:
+        with self._kilit:
+            return f(self, *a, **k)
+
+    return sar
+
+
 class HafizaDeposu:
     def __init__(self, veri_dizini: Path) -> None:
         self.yol = veri_dizini / "hafiza.json"
+        self._kilit = threading.RLock()
 
     def _liste(self) -> list[Hafiza]:
         sonuc = []
@@ -100,6 +116,7 @@ class HafizaDeposu:
     def liste(self, kapsam: str | None = None) -> list[dict]:
         return [k.model_dump() for k in self._liste() if kapsam is None or k.kapsam == kapsam]
 
+    @_kilitli
     def ekle(self, metin: str, **alanlar) -> dict:
         kayitlar = self._liste()
         if len(kayitlar) >= MAX_KAYIT:
@@ -112,6 +129,7 @@ class HafizaDeposu:
         self._yaz([*kayitlar, k])
         return k.model_dump()
 
+    @_kilitli
     def guncelle(self, kayit_id: str, degisiklik: dict) -> dict:
         kayitlar = self._liste()
         for i, k in enumerate(kayitlar):
@@ -147,6 +165,7 @@ class HafizaDeposu:
         return {"eklenen": eklenen, "atlanan": atlanan, "gizli": gizli, "dolu": dolu,
                 "kaynak": kaynak_adi[:40]}  # fmt: skip
 
+    @_kilitli
     def sil(self, kayit_id: str) -> dict:
         kayitlar = self._liste()
         kalan = [k for k in kayitlar if k.id != kayit_id]
@@ -174,6 +193,7 @@ class HafizaDeposu:
         # esit puanda yeni kayit once (eski davranis: son kayitlar)
         return sorted(reversed(uygun), key=lambda k: k.puan(kelimeler), reverse=True)
 
+    @_kilitli
     def yargila(self, kayit_id: str, yargi: str, duzeltme: str = "") -> dict:
         """Ajan/kullanici notu degerlendirir; duzeltme metni yeni revizyon olur."""
         if yargi not in YARGILAR:
@@ -198,9 +218,10 @@ class HafizaDeposu:
         ]
         boy = len(satirlar[0])
         for k in self.ilgili(kapsam, sorgu)[:MAX_SISTEM_KAYDI]:
-            satir = f"- [{k.id}, {k.guven}, {k.tarih[:10]}] {k.metin}"
+            metin = k.metin[:MAX_NOT_KARAKTER] + ("..." if len(k.metin) > MAX_NOT_KARAKTER else "")
+            satir = f"- [{k.id}, {k.guven}, {k.tarih[:10]}] {metin}"
             if boy + len(satir) > MAX_SISTEM_KARAKTER:
-                break
+                continue  # sigmayan not digerlerini susturmasin
             satirlar.append(satir)
             boy += len(satir)
         return "\n".join(satirlar) if len(satirlar) > 1 else ""

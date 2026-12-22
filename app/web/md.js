@@ -81,14 +81,17 @@ export function md(metin) {
       paragrafBitir();
       const sirali = /\d/.test(liste[1]);
       const ogeler = [];
+      const ayniTur = (x) => { const y = (x || "").match(/^\s*([-*+]|\d+[.)])\s+\S/); return y && /\d/.test(y[1]) === sirali; };
       while (i < satirlar.length) {
+        if (!satirlar[i].trim() && ayniTur(satirlar[i + 1])) i++; // maddeler arasi bos satir listeyi bolmesin
         const m = satirlar[i].match(/^\s*([-*+]|\d+[.)])\s+(.*)$/);
         if (m) { ogeler.push(m[2]); i++; }
         else if (/^\s{2,}\S/.test(satirlar[i]) && ogeler.length) { ogeler[ogeler.length - 1] += " " + satirlar[i].trim(); i++; }
         else break;
       }
       const etiket = sirali ? "ol" : "ul";
-      cikti.push(`<${etiket}>${ogeler.map((o) => `<li>${satirIci(o)}</li>`).join("")}</${etiket}>`);
+      const bas = sirali ? parseInt(liste[1], 10) : 1; // araya kod blogu giren liste kaldigi sayidan surer
+      cikti.push(`<${etiket}${bas === 1 ? "" : ` start="${bas}"`}>${ogeler.map((o) => `<li>${satirIci(o)}</li>`).join("")}</${etiket}>`);
       continue;
     }
     if (!s.trim()) { paragrafBitir(); i++; continue; }

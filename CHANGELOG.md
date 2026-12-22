@@ -3,6 +3,18 @@
 Kairo icin onemli degisiklikler. En yeni en ustte. Tweet'e girmemis kayitlar "Yayinlanmamis" altinda birikir.
 
 ## Yayinlanmamis
+
+## 2026-12-22 (tweet: 2026-12-22)
+- Sabitlenen sohbetler, panel düzeni ve kapalı gruplar uygulama yeniden açılınca kaybolmaz.
+- "/export" ve hafıza dışa aktarma masaüstünde gerçekten dosya kaydeder.
+- Terminal uzun çıktıdan sonra da yeni satırları gösterir; Esc ile kapanan Claude Code izin penceresi yeniden sorulur.
+- Karışık sohbetlerde ajan turları mesajların arasında doğru sırada görünür; numaralı listeler kod bloğundan sonra kaldığı sayıdan sürer.
+- İş akışı: onay bekleyen ajan adımı artık başarısız sayılmaz, uygulama kapanınca yarıda kalan akış sürdürülebilir.
+- Rutin ve webhook görevleri sonradan başka projeye geçilse de kendi projesinde çalışır.
+- Türkçe Excel CSV'si ve UTF-16 metin ekleri doğru okunur; sohbet araması "İSTANBUL" yazısını "istanbul" ile bulur.
+- Hafızadaki tek uzun not diğer notları susturmaz; geçersiz ajan düzenlemesi ajan listesini kilitlemez.
+- OpenAI akıl yürütme modellerine (o serisi, GPT-5/6) desteklemedikleri ayarlar gönderilmez.
+- Ajan son cevabını yazarken gönderdiğin mesaj kaybolmaz.
 - Durdurulan ya da hata veren cevapların ücreti de günlük bütçeye yazılır; sağlayıcının bildirmediği kısım liste fiyatından tahmin edilip "~" ile gösterilir.
 - Hiç araç kullanmadan "düzelttim" ya da "düzeltiyorum" diyen ajan cevabı başarılı sayılmaz; ajan işi gerçekten yapmaya yönlendirilir.
 - Cevap sırasında bağlantı koparsa o ana kadar yazılan metin saklanır; hatalı bir araç çağrısı artık sohbeti ya da görevi düşürmez.

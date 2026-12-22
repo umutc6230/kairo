@@ -826,7 +826,11 @@ export function mesajlariCiz(oturum) {
   if (!oturum || !oturum.mesajlar.length) { bosDurum(true); return; }
   const s = sutun();
   // Uzun sohbet: yalniz son PENCERE mesaj DOM'a girer; eskiler istenince parti parti eklenir.
-  const ciz = (m) => (m.rol === "kullanici" ? kullaniciMesaji(m) : kaydedilmisAsistan(m));
+  const ciz = (m) => {
+    const d = m.rol === "kullanici" ? kullaniciMesaji(m) : kaydedilmisAsistan(m);
+    d.dataset.zaman = m.zaman || "";
+    return d;
+  };
   let bas = Math.max(0, oturum.mesajlar.length - PENCERE);
   for (const m of oturum.mesajlar.slice(bas)) s.append(ciz(m));
   const dahaEski = () => {
@@ -839,6 +843,7 @@ export function mesajlariCiz(oturum) {
       const parca = document.createDocumentFragment();
       for (const m of oturum.mesajlar.slice(yeniBas, bas)) parca.append(ciz(m));
       btn.replaceWith(parca);
+      ajanTurlariniYerlestir(s);
       bas = yeniBas;
       ikonlariYerlestir(s);
       kutu.scrollTop += kutu.scrollHeight - onceYukseklik; // okunan yer kaymasin
@@ -1329,6 +1334,13 @@ async function ajanaGonder(oturumId, metin) {
   }
 }
 
+/** Duz mesaj ve ajan turu karisik sohbette ajan turlarini zamanina gore mesajlarin arasina koyar. */
+function ajanTurlariniYerlestir(s) {
+  for (const d of s.querySelectorAll(":scope > [data-tur-zaman]")) {
+    [...s.children].find((x) => x.dataset.zaman > d.dataset.turZaman)?.before(d);
+  }
+}
+
 /** Oturum acilinca bu sohbete bagli ajan gorevlerini akisa ekler; sonuncusu canli izlenir. */
 export function ajanBloklariniCiz(oturumId) {
   const kayitlar = ajanKayitlari()[oturumId] || [];
@@ -1336,9 +1348,10 @@ export function ajanBloklariniCiz(oturumId) {
   const s = $("#mesajlar .mesaj-sutun") || sutun();
   bosDurum(false);
   kayitlar.forEach((k, i) => {
-    s.append(kullaniciMesaji({ rol: "kullanici", metin: k.metin, ekler: [], run: k.run }));
+    const soru = kullaniciMesaji({ rol: "kullanici", metin: k.metin, ekler: [], run: k.run, zaman: k.zaman });
     const b = ajanBlogu(k);
-    s.append(b.kap);
+    s.append(soru, b.kap);
+    if (k.zaman) soru.dataset.turZaman = b.kap.dataset.turZaman = k.zaman; // eski kayitta yok: sonda kalir
     if (i === kayitlar.length - 1) sohbetGoreviniIzle(b.detay, k.run, oturumId);
     // onceki turlar: sonuc markdown olarak (son tur gibi), hata duz metin
     else api(`/api/gorevler/${k.run}`).then((r) => {
@@ -1349,6 +1362,7 @@ export function ajanBloklariniCiz(oturumId) {
       gorevRaporEylemleriniBagla(b.detay, r);
     }).catch(() => {});
   });
+  ajanTurlariniYerlestir(s);
   ikonlariYerlestir(s);
   sonaKaydir(true);
 }

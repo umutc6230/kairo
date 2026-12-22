@@ -7,7 +7,7 @@ import { aracPaketleriCiz, baglayiciIceAktarCiz, EK_PANELLER, EK_SEKMELER, ekSek
 import { ikon, ikonlariYerlestir } from "./ikonlar.js";
 import { goreceliZaman, gorevDurumlari, oturumDurumu } from "./oturum_durumu.js";
 import { kacir } from "./md.js";
-import { $, $$, api, baglayiciDurumu, bildir, durum, ekAvatar, el, menuAc, modal, onayla, sayi, sor } from "./ortak.js";
+import { $, $$, api, baglayiciDurumu, bildir, dosyaIndir, durum, ekAvatar, el, menuAc, modal, onayla, sayi, sor } from "./ortak.js";
 
 const ORNEKLEYICILER = [  // [ayar, etiket, min, max, adim, ipucu]
   ["top_k", "Top-k", 0, 500, 1, "Her adımda yalnız en olası k kelime arasından seçer. 0 = kapalı."],
@@ -403,10 +403,7 @@ export function ayarlarAc(sekme = "ai") {
   $("#hf-disa", govde).onclick = async () => {
     try {  // oturum basligi gerektigi icin duz <a download> kullanilamaz
       const veri = await api("/api/hafiza-disa-aktar");
-      const url = URL.createObjectURL(new Blob([JSON.stringify(veri, null, 1)], { type: "application/json" }));
-      const a = Object.assign(document.createElement("a"), { href: url, download: "hafiza.json" });
-      a.click();
-      URL.revokeObjectURL(url);
+      await dosyaIndir("hafiza.json", JSON.stringify(veri, null, 1));
     } catch (err) { bildir(err.message, "hata"); }
   };
   hafizaCiz();

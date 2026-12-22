@@ -8,6 +8,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
+from app.agent.dosyalar import _coz_metin
 from app.exceptions import Bulunamadi, GecersizEk
 from app.services.depo import json_oku, json_yaz
 
@@ -76,7 +77,8 @@ class EkDeposu:
             mime=MIME.get(uzanti, "text/plain"),
         )
         if tur == "metin":
-            ek.metin = veri.decode("utf-8", errors="replace")
+            utf16 = veri.startswith((b"\xff\xfe", b"\xfe\xff"))
+            ek.metin = veri.decode("utf-16", "replace") if utf16 else _coz_metin(veri)[0]
         (self.dizin / f"{ek.id}{uzanti}").write_bytes(veri)
         json_yaz(self.dizin / f"{ek.id}.json", ek.model_dump())
         return ek

@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shlex
 import subprocess
@@ -34,6 +35,11 @@ def _uri(p: Path) -> str:
 
 def _yol(uri: str) -> Path:
     return Path(url2pathname(unquote(urlsplit(uri).path)))
+
+
+def _tani_anahtari(uri: str) -> str:
+    """Sunucu ayni dosyayi baska yazar (c%3A, kucuk surucu harfi): yola cevirip karsilastir."""
+    return os.path.normcase(_yol(uri))
 
 
 def komut_parcala(komut: str) -> list[str]:
@@ -86,7 +92,7 @@ class LspIstemci:
                 self._gonder({"jsonrpc": "2.0", "id": m["id"], "result": None})
             elif m.get("method") == "textDocument/publishDiagnostics":
                 p = m.get("params") or {}
-                self.tanilar[p.get("uri", "")] = p.get("diagnostics") or []
+                self.tanilar[_tani_anahtari(p.get("uri", ""))] = p.get("diagnostics") or []
                 with self._olay:
                     self._olay.notify_all()
             elif "id" in m:
@@ -153,7 +159,7 @@ class LspIstemci:
     def tani(self, p: Path, bekle: float = 3.0) -> list:
         with self.kilit:
             self.hazirla()
-            uri = self._ac(p)
+            uri = _tani_anahtari(self._ac(p))
         bitis = time.monotonic() + bekle
         with self._olay:
             while uri not in self.tanilar and time.monotonic() < bitis:
@@ -167,7 +173,7 @@ class LspIstemci:
             if uri in self.acik:
                 self._bildir("textDocument/didClose", {"textDocument": {"uri": uri}})
                 self.acik.discard(uri)
-            self.tanilar.pop(uri, None)
+            self.tanilar.pop(_tani_anahtari(uri), None)
 
     def kapat(self) -> None:
         if self.surec and self.surec.poll() is None:

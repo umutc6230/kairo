@@ -229,7 +229,7 @@ class SembolIndeksi:
                 if p.suffix.lower() not in UZANTILAR:
                     continue
                 try:
-                    goreli = cp.relative_to(kanonik(kok)).as_posix()
+                    goreli = cp.relative_to(kanonik(ana_kok)).as_posix()
                 except ValueError:
                     goreli = cp.name
                 dosyalar.append((cp, goreli))

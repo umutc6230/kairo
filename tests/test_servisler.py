@@ -347,5 +347,6 @@ def test_oturum_ajan_run_kalici(tmp_path):
     )
     depo.ajan_run_ekle(o.id, "r1", "disk durumuna bak")
     depo.ajan_run_ekle(o.id, "r1", "tekrar")  # ayni run iki kez eklenmez
-    assert depo.getir(o.id).ajan_runlari == [{"run": "r1", "metin": "disk durumuna bak"}]
+    kayitlar = depo.getir(o.id).ajan_runlari
+    assert [(k["run"], k["metin"]) for k in kayitlar] == [("r1", "disk durumuna bak")]
     assert depo.liste()[0]["ajan_sayisi"] == 1

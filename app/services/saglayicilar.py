@@ -72,7 +72,7 @@ def hata_mesaji(ad: str, durum: int, govde: str) -> SaglayiciHatasi:
 
 
 _REASONING_ONEK: dict[str, tuple[str, ...]] = {
-    "openai": ("o1", "o3", "o4", "gpt-5"),
+    "openai": ("o1", "o3", "o4", "gpt-5", "gpt-6"),
     "xai": ("grok-3-mini", "grok-4"),
     "gemini": ("gemini-2.5", "gemini-3"),
     "deepseek": ("deepseek-reasoner", "r1"),
@@ -131,6 +131,11 @@ class UyumluLLM(YerelLLM):
         eff = _REASONING_ESLE.get(str(seviye or "").strip().lower())
         if eff and _reasoning_destekli(self.sid, self.model):
             govde["reasoning_effort"] = eff
+        if self.sid == "openai" and _reasoning_destekli(self.sid, self.model):
+            # akil yurutme modelleri max_tokens ve ornekleme alanlarini reddeder
+            govde["max_completion_tokens"] = govde.pop("max_tokens")
+            for alan in ("temperature", *self.ORNEKLEYICI_ADLARI.values()):
+                govde.pop(alan, None)
         return govde
 
     def _hata_firlat(self, durum: int, govde: str) -> None:  # type: ignore[override]

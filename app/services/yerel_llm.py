@@ -535,9 +535,10 @@ class YerelLLM:
             await asyncio.sleep(0.5)
 
     async def _hazir_bekle(self, bekle_sn: float) -> None:
-        assert self._surec is not None
         bitis = asyncio.get_running_loop().time() + bekle_sn
         while asyncio.get_running_loop().time() < bitis:
+            if self._surec is None:  # yukleme surerken durduruldu
+                raise SunucuBaslamadi("Model yuklenirken durduruldu.")
             if self._surec.poll() is not None:
                 raise SunucuBaslamadi(
                     f"Surec kapandi (kod {self._surec.returncode}), log: server-app.log"

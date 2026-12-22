@@ -10,6 +10,7 @@ from typing import Any
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
+from loguru import logger
 from pydantic import ValidationError
 
 from app import uzak as uzak_mod
@@ -36,7 +37,7 @@ from app.services.oneriler import oneriler as oneriler_hesapla
 
 def router_olustur(b: Any) -> APIRouter:
     r = APIRouter()
-    akis_gorevleri: set[asyncio.Task] = set()
+    akis_gorevleri: dict[str, asyncio.Task] = {}  # akis id -> calisan gorev
     worktree_kilidi = asyncio.Lock()
 
     # ---- Superajan ----
@@ -430,6 +431,7 @@ def router_olustur(b: Any) -> APIRouter:
             [],
             Butce(max_adim=z.max_adim),
             model=b.ayarlar.oku().aktif_model,
+            proje_id=b.proje_kimligi(alan),
         )
         return {"run": run.id}
 
@@ -558,21 +560,35 @@ def router_olustur(b: Any) -> APIRouter:
         if kayit is None:
             raise UygulamaHatasi("Is akisi icin once bir proje acin.")
 
-        async def ajan_adimi(hedef: str) -> tuple[str, str, str]:
-            run = await b.ajan.baslat(hedef, model=b.ayarlar.oku().aktif_model)
+        async def ajan_adimi(hedef: str, run_id: str = "") -> tuple[str, str, str]:
+            if run_id:  # onay sonrasi devam: yeni gorev acma, bekleyeni izle
+                run = b.run_deposu.getir(run_id)
+            else:
+                run = await b.ajan.baslat(
+                    hedef, model=b.ayarlar.oku().aktif_model, proje_id=b.proje_kimligi(alan)
+                )
             g = b.ajan._gorevler.get(run.id)
             if g:
                 await asyncio.wait({g})
             run = b.run_deposu.getir(run.id)
             return str(run.durum), run.sonuc.ozet or run.hata, run.id
 
-        t = asyncio.create_task(
-            akis_mod.calistir(
-                a, b.akislar, ajan_adimi, lambda k: kayit.komut_calistir(k, timeout=600)
-            )
-        )
-        akis_gorevleri.add(t)
-        t.add_done_callback(akis_gorevleri.discard)
+        async def yurut() -> None:
+            try:
+                await akis_mod.calistir(
+                    a, b.akislar, ajan_adimi, lambda k: kayit.komut_calistir(k, timeout=600)
+                )
+            except Exception as e:  # noqa: BLE001 - "calisiyor"da asili kalmasin
+                logger.exception("Is akisi durdu: {}", a.id)
+                for x in a.adimlar:
+                    if x.durum == "calisiyor":
+                        x.durum, x.sonuc = "basarisiz", str(e)[:1000]
+                a.durum = "basarisiz"
+                b.akislar.kaydet(a)
+            finally:
+                akis_gorevleri.pop(a.id, None)
+
+        akis_gorevleri[a.id] = asyncio.create_task(yurut())
 
     @r.post("/api/akislar")
     async def akis_olustur(veri: dict) -> dict:
@@ -585,7 +601,11 @@ def router_olustur(b: Any) -> APIRouter:
 
     @r.get("/api/akislar")
     async def akis_listesi() -> dict:
-        return {"akislar": b.akislar.liste()}
+        liste = b.akislar.liste()
+        for x in liste:  # uygulama kapaninca yarim kalan akis
+            if x["durum"] == "calisiyor" and x["id"] not in akis_gorevleri:
+                x["durum"] = "yarim"
+        return {"akislar": liste}
 
     @r.get("/api/akislar/{akis_id}")
     async def akis_getir(akis_id: str) -> dict:
@@ -594,7 +614,7 @@ def router_olustur(b: Any) -> APIRouter:
     @r.post("/api/akislar/{akis_id}/devam")
     async def akis_devam(akis_id: str) -> dict:
         a = b.akislar.getir(akis_id)
-        if a.durum == "calisiyor":
+        if akis_id in akis_gorevleri:
             raise UygulamaHatasi("Akis zaten calisiyor.")
         for x in a.adimlar:
             if x.durum in ("onay_bekliyor", "calisiyor"):

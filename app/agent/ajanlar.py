@@ -20,7 +20,7 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from app.exceptions import Bulunamadi, UygulamaHatasi
 from app.services.depo import json_oku, json_yaz
@@ -156,6 +156,11 @@ class AjanDeposu:
             for k, v in veri.items():
                 if k in izinli:
                     setattr(a, k, v)
+            try:  # gecersiz kayit yazilirsa liste bir daha okunamaz
+                Ajan(**a.model_dump())
+            except ValidationError as e:
+                alan = ".".join(str(x) for x in e.errors()[0]["loc"])
+                raise UygulamaHatasi(f"Gecersiz ajan bilgisi: {alan}") from e
             if not AD_DESENI.match(a.ad):
                 raise UygulamaHatasi("Gecersiz ajan adi.")
 

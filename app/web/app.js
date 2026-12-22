@@ -5,7 +5,7 @@ import { t } from "./i18n.js";
 import { ikon, ikonlariYerlestir } from "./ikonlar.js";
 import { kacir } from "./md.js";
 import { aramaAc, ayarKaydet, ayarlarAc, ayarlarKur, modelYukle, sunucuDurdur } from "./ayarlar.js";
-import { $, $$, api, bildir, durum, el, menuAc, modal, modelAdi, modelProfil, onayla, oturumBasligi, sayi, sor, turkcelestir } from "./ortak.js";
+import { $, $$, api, bildir, dosyaIndir, durum, el, menuAc, modal, modelAdi, modelProfil, onayla, oturumBasligi, sayi, sor, turkcelestir } from "./ortak.js";
 import { sayfaModelleriniYenile, sayfalarKur } from "./sayfalar.js";
 import { modelSayfasiYukle, modellerKur } from "./modeller.js";
 import { ollamaKur, ollamaYukle } from "./ollama.js";
@@ -111,15 +111,8 @@ function baslikMenusu(capa) {
       try {
         const metin = await sohbetMarkdown(o);
         const ad = `${(o.baslik || "sohbet").replace(/[\\/:*?"<>|]+/g, "-").slice(0, 60)}.md`;
-        if (window.pywebview?.api?.dosya_kaydet) {
-          const yol = await window.pywebview.api.dosya_kaydet(ad, metin);
-          if (yol) bildir(`Kaydedildi: ${yol}`, "basari", 3000);
-        } else {
-          const a = el(`<a download="${kacir(ad)}"></a>`);
-          a.href = URL.createObjectURL(new Blob([metin], { type: "text/markdown" }));
-          a.click();
-          URL.revokeObjectURL(a.href);
-        }
+        const yol = await dosyaIndir(ad, metin);
+        if (yol) bildir(`Kaydedildi: ${yol}`, "basari", 3000);
       } catch (e) { bildir(e.message, "hata"); }
     } },
     "ayrac",
