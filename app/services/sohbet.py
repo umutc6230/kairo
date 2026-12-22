@@ -648,6 +648,7 @@ async def cevap_akit(
     max_tur: int = 6,
     baglam_token: int | None = None,
     rezerv: int = 0,
+    harcanan: dict | None = None,
 ) -> dict:
     """Cevabi parca parca gonderir; araclar verilirse model istedikce arac calistirip devam eder.
     Sonunda {metin, dusunce, araclar, istatistik, durum} dondurur.
@@ -656,8 +657,11 @@ async def cevap_akit(
     `durum`: tamam | tur_siniri | dongu (UI akisinin bitmesi gorev basarisi degildir).
     `max_tur` 0 = sinirsiz; o zaman sonsuz donguyu ayni arac cagrisinin 3 kez ust uste
     tekrarlanmasi durdurur.
+    `harcanan`: yarida kalirsa cagiran bilsin diye canli doldurulur: usd (biten cagrilar),
+    girdi (suren cagrinin tahmini token'i, bittiyse 0), cikti (suren cagrinin metni).
     """
     etiket = etiket or {}
+    harcanan = {} if harcanan is None else harcanan
     bas, ilk = time.perf_counter(), None
     parcalar: list[str] = []
     dusunceler: list[str] = []
@@ -671,6 +675,10 @@ async def cevap_akit(
         cagrilar: list[dict] = []
         tur_metni: list[str] = []
         mesajlar = baglami_darat(mesajlar, baglam_token, rezerv, gonder)
+        harcanan |= {
+            "girdi": mesajlar_token(mesajlar) + tahmini_token(json.dumps(araclar or [])),
+            "cikti": "",
+        }
         async for o in llm.akis_olaylari(
             mesajlar,
             tools=araclar,
@@ -680,6 +688,8 @@ async def cevap_akit(
             ornekleme=ornekleme,
             **({"stop": stop} if stop else {}),
         ):
+            if o["tur"] != "arac_cagrilari":
+                harcanan["cikti"] += o["metin"]
             if o["tur"] == "dusunce":
                 dusunceler.append(o["metin"])
                 gonder({"tur": "dusunce", "metin": o["metin"], **etiket})
@@ -693,6 +703,7 @@ async def cevap_akit(
         kullanim_ = getattr(llm, "son_kullanim", None)
         if isinstance(kullanim_, dict):
             toplam_maliyet += float(kullanim_.get("cost") or 0)
+        harcanan |= {"usd": toplam_maliyet, "girdi": 0}
         if not cagrilar:
             break
         imza = json.dumps(
@@ -745,6 +756,7 @@ async def cevap_akit(
             mesajlar.append(mesaj)
             kayitlar.append(kayit)
             toplam_maliyet += kayit.get("maliyet_usd", 0)
+            harcanan["usd"] = toplam_maliyet
         if gorseller:
             mesajlar.append(gorsel_mesaji(gorseller))
         # Yalniz plan guncelleyen tur is yapmaz: tur butcesinden dusme (en fazla 6 kez)
@@ -1474,6 +1486,7 @@ class SohbetServisi:
         asistan = Mesaj(rol="asistan", model=model)
         yarim: list[str] = []
         yarim_dusunce: list[str] = []
+        harcanan: dict = {}
         otomatik_kayit: list[dict] = []
 
         async def uret(gonder: Callable[[Olay], None]) -> dict:
@@ -1569,6 +1582,7 @@ class SohbetServisi:
                     max_tur=0,  # sinirsiz; donguyu tekrar korumasi durdurur
                     baglam_token=baglam,
                     rezerv=arac_token + ayrilan_token(cevap_payi, seviye),
+                    harcanan=harcanan,
                 )
                 sonuc["istatistik"]["yukleme_sn"] = yukleme
                 return sonuc
@@ -1613,6 +1627,7 @@ class SohbetServisi:
             asistan.metin, asistan.hata = "".join(yarim), str(e)
             asistan.dusunce = "".join(yarim_dusunce)
             asistan.araclar = yarim_kayitlar()
+            asistan.istatistik = self._yarim_harcama(model, harcanan)
             self._kaydet(oturum_id, asistan)
             yield {"tur": "hata", "mesaj": str(e)}
             return
@@ -1620,6 +1635,7 @@ class SohbetServisi:
             asistan.metin, asistan.hata = "".join(yarim), DURDURULDU
             asistan.dusunce = "".join(yarim_dusunce)
             asistan.araclar = yarim_kayitlar()
+            asistan.istatistik = self._yarim_harcama(model, harcanan)
             self._kaydet(oturum_id, asistan)
             raise
         if not self._kaydet(oturum_id, asistan):
@@ -1635,6 +1651,19 @@ class SohbetServisi:
                 None, self.uzantilar.olay, "tur_bitis", veri
             )  # Mods tur_bitis: bilgilendirme, cevabi bekletmez
         yield {"tur": "bitti", "mesaj": asistan.model_dump()}
+
+    def _yarim_harcama(self, model: str, h: dict) -> dict:
+        """Durdurulan/hatali cevabin ucreti: biten cagrilar kesin; yarida kalanin ucreti
+        saglayicidan gelmez, liste fiyatindan tahmin edilir (hic cevap gelmediyse sayilmaz)."""
+        usd, tahmin = h.get("usd", 0.0), 0.0
+        fiyat = getattr(self.yonetici.uzak, "fiyat", None)
+        if fiyat and h.get("girdi") and h.get("cikti"):
+            girdi, cikti = fiyat(model)
+            tahmin = h["girdi"] * girdi + tahmini_token(h["cikti"]) * cikti
+        if not usd + tahmin:
+            return {}
+        ist: dict = {"maliyet_usd": round(usd + tahmin, 6)}
+        return ist | {"maliyet_tahmini": True} if tahmin else ist
 
     def _kaydet(self, oturum_id: str, asistan: Mesaj) -> bool:
         """Asistan mesajini ekler. Oturum bu arada silindiyse False doner (A0.8)."""

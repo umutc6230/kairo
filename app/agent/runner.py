@@ -119,6 +119,21 @@ KOC_YAZ = "KOC: Yazdin; bitti demeden once sonucu dogrula (dosyayi oku ya da tes
 _TR_ASCII = str.maketrans("çğıöşüÇĞİÖŞÜ", "cgiosuCGIOSU")
 
 
+# "Düzeltiyorum", "inceleyeceğim", "I've fixed": arac kullanmadan is sozu veren ya da yaptigini
+# soyleyen cevap. shortcut: kelime listesi; kacan ifade eskisi gibi "Yanitlandi" gorunur.
+IS_IDDIASI = re.compile(
+    r"\b(?:düzelt|değiştir|güncell|kaldır|çalıştır|uygul|taşı|sil|ekl|oluştur)"
+    r"(?!\w*(?:[ae]m[ıi]yor|m[ıiuü]yor|[ae]bil|m[ae][dy]))\w*?"
+    r"(?:yorum|yoruz|[ae]cağ[ıi]m|[ae]ceğ[ıi]m|[ae]cağ[ıi]z|[ae]ceğ[ıi]z|[dt][ıiuü][mk])\b"
+    r"|\b(?:[iİ]ncel|bak|başl|kontrol\s+ed)(?!\w*(?:[ae]m[ıi]yor|m[ıiuü]yor|[ae]bil))\w*?"
+    r"(?:yorum|yoruz|[ae]cağ[ıi]m|[ae]ceğ[ıi]m|[ae]cağ[ıi]z|[ae]ceğ[ıi]z)\b"
+    r"|\b(?:I'll|I\s+will|I'm\s+going\s+to|let\s+me)\s+(?:now\s+|first\s+)?"
+    r"(?:fix|update|check|look|inspect|edit|change|add|remove|delete|run|create|start)\b"
+    r"|\bI(?:'ve|\s+have)?\s+(?:fixed|updated|changed|edited|added|removed|deleted|created|ran)\b",
+    re.I,
+)
+
+
 def arguman_adlari(argumanlar: dict) -> dict:
     """Model arguman ADINI Turkcelestirebiliyor ('açıklama'); semalar ASCII ('aciklama').
     Canli: komut_calistir TypeError ile dusuyordu. Yalniz anahtarlar cevrilir, degerler degil."""
@@ -1202,6 +1217,7 @@ class AgentRunner:
                         and not run.dal.startswith("is/")
                         and not run.adimlar
                         and icerik.strip()
+                        and not IS_IDDIASI.search(icerik)
                     ):
                         # Etkilesimli sohbette arac gerektirmeyen duz yanit: ikinci LLM turuna
                         # girmeden ve 'dogrulanmadi' uyarisi basmadan tek turda tamamla.
@@ -2056,6 +2072,7 @@ class AgentRunner:
             and not son_degisiklik
             and not any(x.arac != "gorevi_bitir" for x in run.adimlar)
             and bool(ozet.strip())
+            and not IS_IDDIASI.search(ozet)
         )
         dogrulandi = bool(gecerli) or salt_sohbet
         run.sonuc = Sonuc(ozet=ozet, kanit=gecerli, dogrulandi=dogrulandi)

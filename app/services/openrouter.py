@@ -452,6 +452,13 @@ class OpenRouterDeposu:
                 self._havuz = _KapanmayanTasima()
         return self._havuz
 
+    def fiyat(self, model: str) -> tuple[float, float]:
+        """(girdi, cikti) USD/token, son inen model listesinden; bilinmiyorsa (0, 0)."""
+        for m in (json_oku(self.liste_yolu, None) or {}).get("modeller", []):
+            if m.get("id") == model:
+                return (m.get("giris_1m") or 0) / 1e6, (m.get("cikis_1m") or 0) / 1e6
+        return 0.0, 0.0
+
     def istemci(self, model: str) -> OpenRouterLLM:
         return OpenRouterLLM(self.anahtar(), model, transport=self._tasima(), adres=self.adres)
 
