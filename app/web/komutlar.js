@@ -188,6 +188,7 @@ export const KOMUTLAR = {
     aciklama: "Bu sohbetin mesajlarını siler (hafızaya dokunmaz)",
     calistir: async () => {
       if (!durum.oturumId) return;
+      if ((await import("./sohbet.js")).akisVar()) return bildir("Cevap sürerken sohbet temizlenemez.", "hata");
       await api(`/api/oturumlar/${durum.oturumId}/temizle`, { method: "POST" });
       document.querySelector(`.oturum[data-id="${durum.oturumId}"]`)?.click();
     },

@@ -152,7 +152,11 @@ export function sohbetKur(cb) {
   $("#mesajlar").addEventListener("click", yolTik);
   $("#mesajlar").addEventListener("keydown", yolTik);
   const girdi = $("#girdi");
-  girdi.addEventListener("input", () => { boyutla(); gonderDurumu(); });
+  girdi.addEventListener("input", () => {
+    if (!girdi.value) duzenlenen = null; // kutuyu bosaltmak duzenlemeyi iptal eder
+    boyutla();
+    gonderDurumu();
+  });
   girdi.addEventListener("keydown", (e) => {
     if (oneriTusu(e)) return; // "/" ve "@" onerileri acikken ok/Enter/Tab onlara gider
     if (e.key === "Tab" && !girdi.value && girdi.dataset.oneri) { // Claude Code: Tab = oneriyi al
@@ -168,7 +172,8 @@ export function sohbetKur(cb) {
   girdiYardimKur(komutListesi);
   girdi.addEventListener("oturum-degisti", () => {
     oneriTemizle(); // baska sohbetin onerisi kalmasin
-    siradakiler.length = 0;
+    if (duzenlenen?.oid !== durum.oturumId) duzenlenen = null;
+    if (siraOturumu !== durum.oturumId) siradakiler.length = 0; // ayni sohbet yenilenince sira kalir
     siraCiz();
     window.speechSynthesis?.cancel();
   });
@@ -453,11 +458,6 @@ async function geriSar(m, tekrar = false) {
   if (tekrar && !(await onayla("Yeniden dene", "Bu mesaj ve sonrasındaki konuşma silinecek; mesaj tekrar gönderilecek. Ajanın yaptığı dosya değişiklikleri geri alınmaz (onlar için /rewind).", { evet: "Yeniden dene", tehlike: true }))) return;
   try {
     const v = await api(`/api/oturumlar/${oid}/geri-sar`, { method: "POST", govde: m.id ? { mesaj_id: m.id } : { run: m.run } });
-    if (m.run) { // tarayici onbellegindeki ajan kayitlari da ayni noktaya kesilir
-      const t = ajanKayitlari();
-      t[oid] = (v.oturum.ajan_runlari || []).slice();
-      try { localStorage.setItem(AJAN_ANAHTAR, JSON.stringify(t)); } catch { /* depolama kapali */ }
-    }
     await geriCagri.oturumAc(oid, true);
     $("#girdi").value = v.metin || "";
     boyutla();
@@ -894,6 +894,7 @@ async function devamEt(eskiEl, m) {
     // durdurma/hata: sunucunun kaydettigi hali (yarim metin + yeni dugme) yeniden cizilir
     if (!bitti && durum.oturumId === oturumId) await geriCagri.oturumAc(oturumId, true);
     else devamGuncelle();
+    siradakiniGonder(oturumId);
   }
 }
 
@@ -914,9 +915,15 @@ export function yeniSohbetEkrani({ girdiyiKoru = false } = {}) {
 
 let gonderKilit = false;
 // ---- gonderme / akis ----
-export async function gonder() {
-  if (gonderKilit) return;
-  if (akisKontrol == null && !bekleyenEkler.some(e => e.yukleniyor) &&
+/** sira: kuyruktan gelen {metin, ekler}; verilirse yazma kutusundaki taslaga ve eklere dokunulmaz. */
+export async function gonder(sira = null) {
+  if (gonderKilit) {
+    if (sira) { siradakiler.unshift(sira); siraCiz(); }
+    return;
+  }
+  // "/komut", "!kabuk" ve "#not" model kullanmaz: bellek beklemeden calisir
+  if (!sira && !/^[/!#]/.test($("#girdi").value.trim()) &&
+      akisKontrol == null && !bekleyenEkler.some(e => e.yukleniyor) &&
       ($("#girdi").value.trim() || bekleyenEkler.length) &&
       ramGonderimBeklet(() => JSON.stringify([durum.oturumId, durum.ayarlar.saglayici,
         durum.ayarlar.model, projeDurumu.aktif?.id, projeDurumu.aktif?.koordinator_model,
@@ -929,49 +936,55 @@ export async function gonder() {
   gonderKilit = true;
   oneriTemizle();
   const girdi = $("#girdi");
+  const kutuyuBosalt = () => {
+    if (sira) return;
+    girdi.value = "";
+    boyutla();
+    gonderDurumu();
+  };
   let oturumId = null;
   try {
     let metin;
     try {
-      metin = await anahtarCoz(girdi.value.trim()); // anahtar kasaya, mesaja yalniz adi
+      metin = sira ? sira.metin : await anahtarCoz(girdi.value.trim()); // anahtar kasaya, mesaja yalniz adi
     } catch (e) {
       bildir(`Anahtar kasaya kaydedilemedi, mesaj gönderilmedi: ${e.message}`, "hata");
       return;
     }
-    if (komutMu(metin, (istem) => { gonderKilit = false; $("#girdi").value = istem; gonder(); })) { // yerel slash komut
-      girdi.value = "";
-      boyutla();
+    if (!sira && komutMu(metin, (istem) => { gonderKilit = false; $("#girdi").value = istem; gonder(); })) { // yerel slash komut
+      duzenlenen = null;
+      kutuyuBosalt();
       return;
     }
-    if (akisKontrol && girdi.value.trim()) { // Claude Code gibi: yanit surerken yazilan mesaj siraya girer
-      siradakiler.push(girdi.value);
-      girdi.value = "";
-      boyutla();
+    const kaynakEkler = sira ? sira.ekler : bekleyenEkler;
+    if (kaynakEkler.some((e) => e.yukleniyor)) { bildir("Ek yükleniyor, bitince tekrar gönder.", "bilgi"); return; }
+    if (akisKontrol && metin) { // Claude Code gibi: yanit surerken yazilan mesaj siraya girer
+      if (sira) siradakiler.unshift(sira);
+      else siradakiler.push({ metin, ekler: bekleyenEkler.splice(0) });
+      siraOturumu = durum.oturumId;
+      kutuyuBosalt();
+      ekleriCiz();
       siraCiz();
       return;
     }
-    if (akisKontrol || (!metin && !bekleyenEkler.length) || bekleyenEkler.some((e) => e.yukleniyor)) return;
+    if (akisKontrol || (!metin && !kaynakEkler.length)) return;
     // Claude Code kisayollari (tek satir, eksiz): "!komut" kabukta calisir, "#not" hafizaya yazilir
-    if (!bekleyenEkler.length && !metin.includes("\n")) {
-      if (/^!\s*\S/.test(metin)) { girdi.value = ""; boyutla(); gonderDurumu(); kabukCalistir(metin.slice(1).trim()); return; }
-      if (/^#\s*[^#\s]/.test(metin)) { girdi.value = ""; boyutla(); gonderDurumu(); hafizaNotu(metin.slice(1).trim()); return; }
+    if (!kaynakEkler.length && !metin.includes("\n")) {
+      const kisayol = /^!\s*\S/.test(metin) ? kabukCalistir : /^#\s*[^#\s]/.test(metin) ? hafizaNotu : null;
+      if (kisayol) { duzenlenen = null; kutuyuBosalt(); kisayol(metin.slice(1).trim()); return; }
     }
-    if (duzenlenen) { // duzenlenen mesaj ve cevabi once kesilir, sonra yeni metin normal gonderilir
-      const { m, oid } = duzenlenen;
+    if (duzenlenen && !sira) { // duzenlenen mesaj ve cevabi once kesilir, sonra yeni metin normal gonderilir
+      const duzenleme = duzenlenen;
+      const { m, oid } = duzenleme;
       duzenlenen = null;
       if (oid === durum.oturumId) {
         try {
           await api(`/api/oturumlar/${oid}/geri-sar`, { method: "POST", govde: m.id ? { mesaj_id: m.id } : { run: m.run } });
           await geriCagri.oturumAc(oid, true);
-        } catch (e) { bildir(e.message, "hata"); return; }
+        } catch (e) { duzenlenen = duzenleme; bildir(e.message, "hata"); return; }
       }
     }
-    const ekler = bekleyenEkler.splice(0);
-    ekler.forEach((e) => { if (e.onizleme) URL.revokeObjectURL(e.onizleme); });
-    girdi.value = "";
-    boyutla();
-    ekleriCiz();
-    try {
+    try { // sohbet acilamazsa yazilan metin ve ekler kutuda kalir
       if (!durum.oturumId) {
         const o = await api("/api/oturumlar", { method: "POST" });
         durum.oturumId = o.id;
@@ -980,6 +993,10 @@ export async function gonder() {
       bildir(e.message, "hata");
       return;
     }
+    const ekler = kaynakEkler.splice(0);
+    ekler.forEach((e) => { if (e.onizleme) URL.revokeObjectURL(e.onizleme); });
+    kutuyuBosalt();
+    ekleriCiz();
     oturumId = durum.oturumId;
     // Claude Code gibi: proje aciksa (ve mod sohbet degilse) mesaj AJAN olarak calisir
     if (ajanModu() && !ekler.length) {
@@ -987,8 +1004,8 @@ export async function gonder() {
       try {
         await ajanaGonder(oturumId, metin);
       } catch (e) {
-        if (durum.oturumId === oturumId && !girdi.value) {
-          girdi.value = metin;
+        if (durum.oturumId === oturumId) { // gonderilemeyen mesaj, bu arada yazilanin ustune yazilmaz
+          girdi.value = girdi.value ? `${metin}\n\n${girdi.value}` : metin;
           boyutla();
         }
         bildir(e.message, "hata");
@@ -1073,15 +1090,17 @@ export async function gonder() {
     document.querySelectorAll(".oturum.calisiyor").forEach((x) => x.classList.remove("calisiyor"));
     gonderDurumu();
     geriCagri.oturumlarYenile();
-    if (siradakiler.length && durum.oturumId === oturumId) { // sirada bekleyen ilk mesaj sonraki tur olarak gider
-      $("#girdi").value = siradakiler.shift();
-      siraCiz();
-      gonder();
-    } else if (siradakiler.length) {
-      siradakiler.length = 0;
-      siraCiz();
-    } else sonrakiOneri();
+    if (!siradakiniGonder(oturumId)) sonrakiOneri();
   }
+}
+
+/** Sirada bekleyen ilk mesaj sonraki tur olarak gider; sohbet degistiyse sira silinir. */
+function siradakiniGonder(oturumId) {
+  if (!siradakiler.length) return false;
+  if (durum.oturumId === oturumId) gonder(siradakiler.shift());
+  else siradakiler.length = 0;
+  siraCiz();
+  return true;
 }
 
 // ---- sonraki mesaj onerisi (Claude Code gibi soluk metin, Tab ile al) ----
@@ -1116,7 +1135,8 @@ export async function sonrakiOneri() {
 document.addEventListener("ajan-tur-bitti", () => sonrakiOneri());
 
 // ---- yanit surerken yazilan mesajlarin sirasi ----
-const siradakiler = [];
+const siradakiler = []; // {metin, ekler}
+let siraOturumu = null;
 function siraCiz() {
   let kap = $("#sira-listesi");
   if (!kap) {
@@ -1125,7 +1145,7 @@ function siraCiz() {
   }
   kap.innerHTML = "";
   siradakiler.forEach((m, i) => {
-    const c = el(`<div class="sira-oge"><span class="soluk kucuk">Sırada</span><span class="sira-metin">${kacir(m)}</span>
+    const c = el(`<div class="sira-oge"><span class="soluk kucuk">Sırada</span><span class="sira-metin">${kacir(m.metin)}</span>
       <button class="ikon-btn kucuk" title="Sıradan çıkar" aria-label="Sıradan çıkar">${ikon("x")}</button></div>`);
     c.querySelector("button").onclick = () => { siradakiler.splice(i, 1); siraCiz(); };
     kap.append(c);
@@ -1224,21 +1244,33 @@ const AJAN_ANAHTAR = "ajanRunlari";
 function ajanKayitlari() {
   try { return JSON.parse(localStorage.getItem(AJAN_ANAHTAR) || "{}"); } catch { return {}; }
 }
-function ajanKaydet(oturumId, kayit, sunucuya = true) {
+function ajanKayitlariniYaz(t) {
+  try { localStorage.setItem(AJAN_ANAHTAR, JSON.stringify(t)); } catch { /* depolama kapali */ }
+}
+function ajanKaydet(oturumId, kayit) {
   const t = ajanKayitlari();
   if ((t[oturumId] ||= []).some((k) => k.run === kayit.run)) return;
   t[oturumId].push(kayit);
-  try { localStorage.setItem(AJAN_ANAHTAR, JSON.stringify(t)); } catch { /* depolama kapali */ }
-  if (sunucuya) api(`/api/oturumlar/${oturumId}/ajan-run`, { method: "POST", govde: kayit }).catch(() => {});
+  ajanKayitlariniYaz(t);
+  ajanKaydiYolla(oturumId, kayit);
 }
-/** Sunucudaki kayitlar (kalici) ile tarayici onbellegini birlestirir; yalniz yerelde olanlar
- * sunucuya tasinir. Port her acilista degistigi icin tarayici deposu tek basina kayboluyordu. */
+function ajanKaydiYolla(oturumId, { run, metin }) {
+  api(`/api/oturumlar/${oturumId}/ajan-run`, { method: "POST", govde: { run, metin } }).then(() => {
+    const t = ajanKayitlari();
+    const k = (t[oturumId] || []).find((x) => x.run === run);
+    if (k) { k.sunucuda = true; ajanKayitlariniYaz(t); }
+  }).catch(() => {});
+}
+/** Asil kayit sunucudadir, tarayici onbellegi ona esitlenir. Sunucuya hic ulasmamis kayit gonderilir;
+ * ulasmis (sunucuda) ama artik orada olmayan kayit SILINMISTIR (/clear, duzenle, geri sar), geri gelmez. */
 export function ajanKayitlariniBirlestir(oturum) {
-  for (const k of oturum.ajan_runlari || []) ajanKaydet(oturum.id, k, false);
-  const sunucu = new Set((oturum.ajan_runlari || []).map((k) => k.run));
-  for (const k of ajanKayitlari()[oturum.id] || []) {
-    if (!sunucu.has(k.run)) api(`/api/oturumlar/${oturum.id}/ajan-run`, { method: "POST", govde: k }).catch(() => {});
-  }
+  const sunucu = oturum.ajan_runlari || [];
+  const idler = new Set(sunucu.map((k) => k.run));
+  const t = ajanKayitlari();
+  const bekleyen = (t[oturum.id] || []).filter((k) => !k.sunucuda && !idler.has(k.run));
+  t[oturum.id] = [...sunucu.map((k) => ({ ...k, sunucuda: true })), ...bekleyen];
+  ajanKayitlariniYaz(t);
+  bekleyen.forEach((k) => ajanKaydiYolla(oturum.id, k));
 }
 function ajanModu() {
   // Proje acik olmasa da (kisisel klasorler) ajan calisir; yalniz 'sohbet' modu duz sohbettir
