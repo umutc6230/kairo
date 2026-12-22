@@ -310,7 +310,7 @@ class OpenRouterDeposu:
             return  # testlerde (sahte tasima) gercek aga cikilmaz
         self._son_eksik_deneme = time.time()
         try:
-            with httpx.Client(timeout=20.0) as c:
+            with httpx.Client(timeout=6.0) as c:  # olay dongusunde de cagrilir: arayuz donmasin
                 r = c.get(f"{self.adres}/models")
                 r.raise_for_status()
                 ham = r.json()["data"]

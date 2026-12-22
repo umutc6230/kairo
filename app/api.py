@@ -1299,6 +1299,9 @@ def uygulama_olustur(
             asyncio.get_running_loop().run_in_executor(None, _isit_baglam)
         if a.saglayici == "openrouter":
             asyncio.get_running_loop().run_in_executor(None, openrouter._tasima)
+            asyncio.get_running_loop().run_in_executor(
+                None, openrouter.eksik_modeli_getir, a.or_model
+            )
         yield
         cc_dur.set()
         if zd:

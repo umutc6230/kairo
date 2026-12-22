@@ -52,6 +52,7 @@ async def run_komutlarini_durdur(run_id: str) -> int:
 
 VARSAYILAN_TIMEOUT = 120
 MAX_TIMEOUT = 900
+MAX_TERMINAL_TIMEOUT = 3600  # kullanicinin terminal panelindeki komut
 MAX_CIKTI_KARAKTER = 30000  # modele verilen
 MAX_GIRDI = 10000
 SPOOL_SATIR = 2000  # arka plan isinde saklanan son satir sayisi
@@ -217,7 +218,8 @@ class KomutServisi:
             komut, cwd, kok or cwd
         )  # kullanilamazsa UygulamaHatasi (sessiz dusus yok)
         self._yer_ac()
-        timeout = max(1, min(int(timeout), MAX_TIMEOUT))
+        sinir = MAX_TERMINAL_TIMEOUT if sahip == "terminal" else MAX_TIMEOUT
+        timeout = max(1, min(int(timeout), sinir))
         is_ = KomutIsi(
             KomutDurumu(
                 komut=komut, cwd=str(cwd), arka_plan=arka_plan, izolasyon=adaptor.ad, sahip=sahip

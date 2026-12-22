@@ -54,6 +54,14 @@ async def test_kapanista_yarim_kalan_akis_devam_ettirilebilir(
     assert r.status_code == 200, r.text
 
 
+def test_akis_listesi_yeniden_eskiye(tmp_path: Path) -> None:
+    depo = AkisDeposu(tmp_path)
+    adim = {"id": "a", "tur": "komut", "komut": "x"}
+    for i, gun in (("a" * 12, "03"), ("c" * 12, "01"), ("b" * 12, "02")):
+        depo.kaydet(Akis(id=i, ad=gun, olusturma=f"2026-12-{gun}T10:00:00", adimlar=[adim]))
+    assert [a["ad"] for a in depo.liste()] == ["03", "02", "01"]
+
+
 # ------------------------------------------------------------ proje baglama
 async def test_rutin_ve_webhook_gorevi_projesine_bagli_kalir(app, istemci, tmp_path) -> None:
     from test_a11_webhook import _basliklar
@@ -210,6 +218,23 @@ async def test_uzun_ciktida_yeni_satirlar_sayacla_gelir(tmp_path: Path) -> None:
     assert o["cikti"].splitlines() == [f"satir {SPOOL_SATIR + 498}", f"satir {SPOOL_SATIR + 499}"]
     assert o["toplam_satir"] == SPOOL_SATIR + 500
     assert s.ozet(is_, satirdan=o["toplam_satir"])["cikti"] == ""
+
+
+async def test_terminal_paneli_bir_saat_calisabilir(tmp_path: Path, monkeypatch) -> None:
+    from app.agent.terminal import KomutServisi
+
+    sureler: list[int] = []
+
+    async def surdur(_self, _is, timeout: int) -> None:
+        sureler.append(timeout)
+
+    monkeypatch.setattr(KomutServisi, "_surdur", surdur)
+    s = KomutServisi()
+    for sahip in ("terminal", "run1"):
+        is_ = await s.baslat("echo 1", tmp_path, timeout=3600, arka_plan=True, sahip=sahip)
+        await is_._gorev
+        await is_.durdur()
+    assert sureler == [3600, 900]
 
 
 # ------------------------------------------------------------ sohbet arama

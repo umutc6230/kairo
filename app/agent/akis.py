@@ -125,12 +125,12 @@ class AkisDeposu:
 
     def liste(self) -> list[dict]:
         out = []
-        for p in sorted(self.dizin.glob("*.json"), reverse=True):
+        for p in self.dizin.glob("*.json"):
             try:
                 out.append(Akis(**json_oku(p, {})).model_dump())
             except (ValueError, TypeError):
                 continue
-        return out[:50]
+        return sorted(out, key=lambda a: a["olusturma"], reverse=True)[:50]
 
 
 async def calistir(akis: Akis, depo: AkisDeposu, ajan: AjanCalistir, komut: KomutCalistir) -> Akis:
