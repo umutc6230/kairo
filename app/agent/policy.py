@@ -180,18 +180,30 @@ GELISTIRICI_KOMUT = re.compile(
 )
 
 
-# git'in kapsam disi okuyan, dosya yazan ya da komut calistiran secenekleri (kisaltmalari da gecer)
-_GIT_RISKLI = re.compile(r"--(?:no-i|ou|ext|te)", re.I)
+# Dosya icerigi basmayan git secenekleri. Listede olmayan (-p, -v, --output, --ext-diff...) sorulur.
+_GIT_OZET = {"--stat", "--shortstat", "--numstat", "--name-only", "--name-status", "--no-patch"}
+_GIT_SERBEST = _GIT_OZET | {
+    "--", "--staged", "--cached", "--oneline", "--graph", "--all", "--decorate", "--reverse",
+    "--merges", "--no-merges", "--first-parent", "--follow", "--abbrev-commit", "--since",
+    "--until", "--after", "--before", "--author", "--grep", "--date", "--pretty", "--format", "-n",
+    "--short", "-s", "-b", "--branch", "--porcelain", "--untracked-files", "--ignored",
+}  # fmt: skip
+_GIT_DOSYA = re.compile(r"[\w./~^@-]*:([\w.][\w./-]*)")  # git show HEAD:src/a.py
 
 
 def _git_sizdirir_mi(komut: str) -> bool:
-    if not re.match(r"\s*git\s", komut, re.I):
+    """Izlenen .env gibi dosyalarin icerigi modele gitmesin: yalniz ozet bicimleri ya da adi acik
+    yazilmis tek dosya onaysizdir. Tam diff icin gizli dosyalari ayiklayan git_diff araci var."""
+    p = [x.strip("\"'") for x in komut.split()]
+    if p[0].lower() != "git":
         return False
-    for p in (x.strip("\"'") for x in komut.split()[1:]):
-        # "HEAD:.env" ve ":(top).env" bicimlerinde yol son iki noktadan sonradir
-        if _GIT_RISKLI.match(p) or hassas_mi(Path(re.split(r"[:)]", p)[-1])):
-            return True
-    return False
+    secenek = {x.split("=")[0] for x in p[2:] if x.startswith("-") and not x[1:].isdigit()}
+    if secenek - _GIT_SERBEST:
+        return True
+    if p[1].lower() in ("status", "log") or secenek & _GIT_OZET:
+        return False
+    dosyalar = [_GIT_DOSYA.fullmatch(x) for x in p[2:]]
+    return not dosyalar or any(m is None or hassas_mi(Path(m[1])) for m in dosyalar)
 
 
 def gelistirici_komutu_mu(komut: str | None) -> bool:

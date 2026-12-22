@@ -290,13 +290,28 @@ def test_camelcase_mcp_araci_eylem_turune_girer(tmp_path, arac) -> None:
         "git diff --no-index /dev/null .env", "git diff --no-ind a b", "git diff --output=x.txt",
         "git log -p --ext-diff", "git show --textconv HEAD", "git show HEAD:.env",
         "git diff -- .env", "git log -p -- 'config/.env.local'",
+        # izlenen .env'i adi gecmeden basanlar
+        "git diff", "git diff HEAD~1", "git show", "git show HEAD", "git log -p", "git log -u -3",
+        "git status -v", "git show :/duzelt", "git show HEAD:a.py HEAD", "git diff --stat -p",
+        "git show 'HEAD^{/a:b}'", "git diff -- ':(glob)**/*'", "git show HEAD:./.env",
     ],
 )  # fmt: skip
 def test_git_okuma_komutu_gizli_dosyaya_acilmaz(komut) -> None:
     assert not gelistirici_komutu_mu(komut)
 
 
-@pytest.mark.parametrize("komut", ["git log --oneline -5", "git diff --stat", "git show HEAD:a.py"])
+@pytest.mark.parametrize(
+    "komut",
+    [
+        "git log --oneline -5",
+        "git diff --stat",
+        "git show HEAD:a.py",
+        "git status -s",
+        "git log --since=2.days --author umut",
+        "git diff --name-only main",
+        "git show --stat HEAD",
+    ],
+)
 def test_olagan_git_okumasi_onaysiz_kalir(komut) -> None:
     assert gelistirici_komutu_mu(komut)
 
