@@ -294,6 +294,7 @@ def test_camelcase_mcp_araci_eylem_turune_girer(tmp_path, arac) -> None:
         "git diff", "git diff HEAD~1", "git show", "git show HEAD", "git log -p", "git log -u -3",
         "git status -v", "git show :/duzelt", "git show HEAD:a.py HEAD", "git diff --stat -p",
         "git show 'HEAD^{/a:b}'", "git diff -- ':(glob)**/*'", "git show HEAD:./.env",
+        "git show --stat HEAD:.env", "git show -s 'HEAD:.env'", "git status --porcelain=v2",
     ],
 )  # fmt: skip
 def test_git_okuma_komutu_gizli_dosyaya_acilmaz(komut) -> None:

@@ -198,12 +198,14 @@ def _git_sizdirir_mi(komut: str) -> bool:
     if p[0].lower() != "git":
         return False
     secenek = {x.split("=")[0] for x in p[2:] if x.startswith("-") and not x[1:].isdigit()}
-    if secenek - _GIT_SERBEST:
+    # porcelain=v2 icerik hash'i verir; o hash "git show" ile dosyayi basar
+    if secenek - _GIT_SERBEST or any(x.startswith("--porcelain=") for x in p):
         return True
-    if p[1].lower() in ("status", "log") or secenek & _GIT_OZET:
-        return False
-    dosyalar = [_GIT_DOSYA.fullmatch(x) for x in p[2:]]
-    return not dosyalar or any(m is None or hassas_mi(Path(m[1])) for m in dosyalar)
+    hedef = [x for x in p[2:] if not x.startswith("-")]
+    if p[1].lower() == "show" and any(":" in x for x in hedef):  # --stat dosyayi yine tam basar
+        dosyalar = [_GIT_DOSYA.fullmatch(x) for x in hedef]
+        return any(m is None or hassas_mi(Path(m[1])) for m in dosyalar)
+    return p[1].lower() not in ("status", "log") and not secenek & _GIT_OZET
 
 
 def gelistirici_komutu_mu(komut: str | None) -> bool:
