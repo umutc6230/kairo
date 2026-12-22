@@ -1,6 +1,6 @@
 // Claude Code Desktop gibi sag paneller: Terminal, Degisiklikler (git diff), Tarayici.
 // Her biri ust cubuktaki dugmeyle acilip kapanir; ayni anda birden fazlasi ustuste durabilir.
-import { diffHtml } from "./inceleme.js";
+import { diffHtml, gizlenenHtml } from "./inceleme.js";
 import { kacir } from "./md.js";
 import { kacir as _k, md } from "./md.js";
 import { $, $$, api, bildir, sseOku } from "./ortak.js";
@@ -133,6 +133,7 @@ export async function degisiklikYenile() {
     g.innerHTML = d.diff?.trim()
       ? `<div class="diff">${diffHtml(d.diff)}</div>`
       : `<div class="soluk">${kacir(d.hata || "Değişiklik yok.")}</div>`;
+    g.insertAdjacentHTML("beforeend", gizlenenHtml(d));
   } catch (e) { g.innerHTML = `<div class="soluk">${kacir(e.message)}</div>`; }
 }
 

@@ -8,7 +8,8 @@ from app.agent.policy import Istek, Karar, PolitikaMotoru, YanEtki, gelistirici_
 from app.agent.workspaces import CalismaAlani, Guven, Mod
 
 GUVENLI = ["pytest -q", "python -m pytest tests", "npm test", "npm run build", "dotnet test",
-           "cargo check", "go test ./...", "git status", "git diff", "ruff check ."]  # fmt: skip
+           "cargo check", "go test ./...", "git status", "git diff --stat",
+           "ruff check ."]  # fmt: skip
 SORULAN = ["pytest && rm -rf x", "npm test > out.txt", "echo $(whoami)", "rm -rf build",
            "npm install left-pad", "git push", "python x.py", "ls\nrm a", "cat .env",
            "dir %USERPROFILE%", "pytestx", "git branch -D main", "npm test | tee x"]  # fmt: skip

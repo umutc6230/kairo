@@ -137,13 +137,23 @@ HER_ZAMAN_SOR = {YanEtki.dis, YanEtki.git}  # otomatik mod da sorar (A2.6: acik 
 
 # Tam yetkide bile sorulan, geri alinamaz ve genis etkili komutlar (claw-code
 # "blast radius" ilkesi): disk/dizin silme, bicimlendirme, kapatma, zorla push.
+# Silme hedefi: disk/kok, ev dizini ya da sistem klasoru (sonunda / ya da /* olabilir).
+_GENIS_HEDEF = (
+    r"[\"']?(?:~|\$\{?HOME\}?|\$env:(?:USERPROFILE|HOMEPATH|SystemDrive|SystemRoot)|%USERPROFILE%"
+    r"|%SystemDrive%|%SystemRoot%"
+    r"|[a-z]:(?:[\\/]+(?:users(?:[\\/]+[^\\/\s\"']+)?|windows"
+    r"|program files(?: \(x86\))?|programdata))?"
+    r"|/(?:home|etc|usr|var|bin|lib|opt|root|Users|System)|(?=/))[\\/]*\*?[\"']?(?=$|[\s;|&)])"
+)
+# shortcut: liste tabanli; "cd / && rm -rf *" gibi dolayli yollari yakalamaz (tam cozum: kum havuzu)
 TEHLIKELI_KOMUT = re.compile(
-    r"(rm\s+-[a-z]*r[a-z]*f?\s+(/|~|[a-z]:[\\/]?)\s*$|rm\s+-rf\s+(/|~)(\s|$)"
-    r"|\bformat(\.com)?\s+[a-z]:|\bdiskpart\b|\bmkfs\b|\bdd\s+if="
-    r"|Remove-Item\b[^\n]*-Recurse[^\n]*\s[a-z]:[\\/]?\s*$|\brd\s+/s\s+/q\s+[a-z]:[\\/]?\s*$"
+    r"((?<![\w.-])(?:rm|ri|rd|rmdir|del|erase|Remove-Item)\b"
+    r"(?=[^\n;|&]*\s(?:--recursive|-[a-z]*r[a-z]*|/s)\b)[^\n;|&]*?\s"
+    + _GENIS_HEDEF
+    + r"|\bformat(\.com)?\s+[a-z]:|\bdiskpart\b|\bmkfs\b|\bdd\s+if="
     r"|\bdel\s+/[sfq][^\n]*\s[a-z]:\\\*"
     r"|\bshutdown\b|\bStop-Computer\b|\bRestart-Computer\b"
-    r"|git\s+push\b[^\n]*(--force|-f\b)|\breg\s+delete\s+HKLM"
+    r"|\bgit\b[^\n;|&]*\spush\b[^\n;|&]*\s(--force|-f\b|--mirror\b|[\"']?\+)|\breg\s+delete\s+HKLM"
     r"|\bbcdedit\b|\bcipher\s+/w)",
     re.I,
 )
@@ -170,9 +180,44 @@ GELISTIRICI_KOMUT = re.compile(
 )
 
 
+# Dosya icerigi basmayan git secenekleri. Listede olmayan (-p, -v, --output, --ext-diff...) sorulur.
+_GIT_OZET = {"--stat", "--shortstat", "--numstat", "--name-only", "--name-status", "--no-patch"}
+_GIT_SERBEST = _GIT_OZET | {
+    "--", "--staged", "--cached", "--oneline", "--graph", "--all", "--decorate", "--reverse",
+    "--merges", "--no-merges", "--first-parent", "--follow", "--abbrev-commit", "--since",
+    "--until", "--after", "--before", "--author", "--grep", "--date", "--pretty", "--format", "-n",
+    "--short", "-s", "-b", "--branch", "--porcelain", "--untracked-files", "--ignored",
+}  # fmt: skip
+_GIT_DOSYA = re.compile(r"[\w./~^@-]*:([\w.][\w./-]*)")  # git show HEAD:src/a.py
+
+
+def _git_sizdirir_mi(komut: str) -> bool:
+    """Izlenen .env gibi dosyalarin icerigi modele gitmesin: yalniz ozet bicimleri ya da adi acik
+    yazilmis tek dosya onaysizdir. Tam diff icin gizli dosyalari ayiklayan git_diff araci var."""
+    p = [x.strip("\"'") for x in komut.split()]
+    if p[0].lower() != "git":
+        return False
+    secenek = {x.split("=")[0] for x in p[2:] if x.startswith("-") and not x[1:].isdigit()}
+    # porcelain=v2 icerik hash'i verir; o hash "git show" ile dosyayi basar
+    if secenek - _GIT_SERBEST or any(x.startswith("--porcelain=") for x in p):
+        return True
+    hedef = [x for x in p[2:] if not x.startswith("-")]
+    if p[1].lower() == "show" and any(":" in x for x in hedef):  # --stat dosyayi yine tam basar
+        dosyalar = [_GIT_DOSYA.fullmatch(x) for x in hedef]
+        return any(m is None or hassas_mi(Path(m[1])) for m in dosyalar)
+    if p[1].lower() == "show" and any(re.match(r"[0-9a-f]{4,}(\W|$)", x, re.I) for x in hedef):
+        return True  # hash bir dosyanin olabilir; commit icin "git log --stat -1 <hash>" serbest
+    return p[1].lower() not in ("status", "log") and not secenek & _GIT_OZET
+
+
 def gelistirici_komutu_mu(komut: str | None) -> bool:
     k = (komut or "").strip()
-    return bool(k) and not _KABUK_OZEL.search(k) and bool(GELISTIRICI_KOMUT.match(k))
+    return (
+        bool(k)
+        and not _KABUK_OZEL.search(k)
+        and bool(GELISTIRICI_KOMUT.match(k))
+        and not _git_sizdirir_mi(k)
+    )
 
 
 class Istek(BaseModel):
@@ -238,8 +283,16 @@ def maskele(metin: str) -> str:
     return sonuc
 
 
+# Kairo'nun veri klasorleri (PolitikaMotoru kaydeder): dogrudan icindeki ayar, onay, oturum anahtari
+# dosyalari ajana kapali; alt klasorler (worktrees, indirilenler) acik kalir.
+_VERI_DIZINLERI: set[Path] = set()
+_VERI_DOSYASI = re.compile(r"\.(jsonl?|sqlite3)(\W|$)", re.I)
+
+
 def hassas_mi(p: Path) -> bool:
     """Gizli bilgi icerebilecek hedef mi? KANONIK yol uzerinde bakilir (link kacisi kapanir)."""
+    if p.parent in _VERI_DIZINLERI and _VERI_DOSYASI.search(p.name):
+        return True
     parcalar = {x.lower() for x in p.parts}
     if parcalar & {k.lower() for k in GIZLI_KLASORLER}:
         return True
@@ -292,8 +345,12 @@ EYLEM_TURLERI: dict[str, re.Pattern] = {
 }  # fmt: skip
 
 
+_CAMEL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
+
+
 def eylem_turu(istek: Istek) -> str:
-    metin = " ".join(x for x in (istek.arac, istek.ozet, istek.komut or "") if x)
+    arac = _CAMEL.sub("_", istek.arac)  # MCP adlari: sendEmail, deleteRepo
+    metin = " ".join(x for x in (arac, istek.ozet, istek.komut or "") if x)
     return next((ad for ad, d in EYLEM_TURLERI.items() if d.search(metin)), "")
 
 
@@ -474,6 +531,7 @@ class PolitikaMotoru:
         izolasyon: Callable[[], IzolasyonAdaptoru] = YokAdaptoru,
     ) -> None:
         self.veri_dizini = veri_dizini
+        _VERI_DIZINLERI.add(kanonik(veri_dizini))
         self.yonetilen = yonetilen or YonetilenPolitika.yukle(veri_dizini)
         self.onaylar = OnayDeposu(veri_dizini)
         self.izolasyon = izolasyon

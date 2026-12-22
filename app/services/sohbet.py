@@ -63,7 +63,7 @@ from app.services.yerel_llm import (
     YerelLLM,
     resmi_kucult,
 )
-from app.services.yonlendirici import model_sec
+from app.services.yonlendirici import YerelYedek, model_sec, yerel_yedek_model
 
 # Baglam butcesi (llama-server -c 8192). Tahminler kasitli olarak comert: tasarsa sunucu hata verir.
 BAGLAM_TOKEN = 8192
@@ -855,12 +855,12 @@ class SohbetServisi:
             return None
         return s.ad if s else ""
 
-    def baglam(self, ayar) -> int:
+    def baglam(self, ayar, model: str = "") -> int:
         """Sohbetin baglam butcesi. ayar.baglam_token yerel llama-server'in -c degeridir ve
         OpenRouter seciliyken arayuzde gizlidir; uzak modelde modelin kendi penceresi kullanilir.
         32K'da sistem + ~100 arac tanimi tum butceyi yiyor, gecmis hic gitmiyordu."""
-        if self.model_baglami is None:
-            return ayar.baglam_token
+        if self.model_baglami is None or (isinstance(model, YerelYedek) and model in MODELLER):
+            return ayar.baglam_token  # yerel yedek: secili bulut modelinin penceresi gecmez
         if ayar.saglayici == "ollama" and ayar.ollama_model:
             return min(self.model_baglami(), UZAK_BAGLAM_TAVAN)
         # shortcut: her turda tum gecmis yeniden gider; 1M'lik modelde istek basi maliyet
@@ -1362,6 +1362,8 @@ class SohbetServisi:
         if profil != "otomatik":
             return profil == "hafif"
         model = alan.koordinator_model or (ayar.model if ayar.saglayici == "yerel" else "")
+        if getattr(alan, "gizli_proje", False) and model not in MODELLER:
+            model = yerel_yedek_model(ayar)
         m = MODELLER.get(model)
         return m is not None and m.ram_gb <= HAFIF_RAM_GB
 
@@ -1503,7 +1505,7 @@ class SohbetServisi:
                     guncel += arac_token + 1800
                 from app.agent.runner import cevap_tokeni
 
-                baglam = await asyncio.to_thread(self.baglam, ayar)
+                baglam = await asyncio.to_thread(self.baglam, ayar, model)
                 # Araclar varken model uzun dosya/rapor icerigini TEK arac argumaninda yazar:
                 # ayardaki kisa cevap siniri (or. 1024) argumani yarida kesiyor, JSON bozuluyordu
                 # ("Gecersiz arguman JSON'u"). Ajan gorevleriyle ayni pay kullanilir.
@@ -1675,7 +1677,7 @@ class SohbetServisi:
         async def uret(gonder: Callable[[Olay], None]) -> dict:
             gonder({"tur": "durum", "metin": f"Model hazirlaniyor: {son.model}"})
             async with self.yonetici.kullan(son.model) as llm:
-                baglam = await asyncio.to_thread(self.baglam, ayar)
+                baglam = await asyncio.to_thread(self.baglam, ayar, son.model)
                 sistem = ayar.sistem_istemi.strip()
                 butce = baglam - GUVENLIK_TOKEN - ayar.max_tokens
                 butce -= tahmini_token(son.metin) + tahmini_token(sistem)

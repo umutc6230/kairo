@@ -40,7 +40,7 @@ OZET_ONAY = "Anlaşıldı; bu özet üzerinden devam ediyorum."
 class ProjeIstegi(BaseModel):
     yol: str = Field(min_length=1, max_length=4096)
     ad: str = Field(default="", max_length=80)
-    guven: Guven = Guven.sinirli
+    guven: Guven | None = None  # yok: kayitli projenin guveni korunur
 
 
 class YolIstegi(BaseModel):
@@ -170,6 +170,7 @@ class AltOturumIstegi(BaseModel):
 class SonrakiOneriIstegi(BaseModel):
     kullanici: str = Field(default="", max_length=4000)
     asistan: str = Field(default="", max_length=6000)
+    oturum_id: str = Field(default="", max_length=64)
 
 
 class GeriSarIstegi(BaseModel):

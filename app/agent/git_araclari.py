@@ -15,7 +15,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from app.agent import kum
+from app.agent import kum, policy
 from app.agent.dosyalar import ortam_allowlist
 from app.exceptions import UygulamaHatasi, YetkiYok
 
@@ -36,7 +36,7 @@ def git_var_mi() -> bool:
     return shutil.which("git") is not None
 
 
-def _calistir(argumanlar: list[str], cwd: Path) -> tuple[int, str]:
+def _calistir(argumanlar: list[str], cwd: Path, sinir: int | None = MAX_CIKTI) -> tuple[int, str]:
     git = shutil.which("git")
     if not git:
         raise UygulamaHatasi("Bu bilgisayarda git bulunamadi.")
@@ -58,7 +58,7 @@ def _calistir(argumanlar: list[str], cwd: Path) -> tuple[int, str]:
         raise UygulamaHatasi(f"git {argumanlar[0]} zaman asimina ugradi.") from e
     except OSError as e:
         raise UygulamaHatasi(f"git calistirilamadi: {e}") from e
-    return ch.returncode, ((ch.stdout or "") + (ch.stderr or ""))[:MAX_CIKTI]
+    return ch.returncode, ((ch.stdout or "") + (ch.stderr or ""))[:sinir]
 
 
 class GitAraclari:
@@ -123,7 +123,14 @@ class GitAraclari:
             return {"hata": str(e), "karar": "ret"}
         if not git_var_mi():
             return {"hata": "git bulunamadi.", "git": False}
-        kod, cikti = _calistir(OKUMA_KOMUTLARI["diff_staged" if staged else "diff"], cwd)
+        komut = OKUMA_KOMUTLARI["diff_staged" if staged else "diff"]
+        kod, cikti = _calistir([*komut, "--no-renames", "--name-only", "-z"], cwd, sinir=None)
+        # son parca stderr uyarisidir (ad degil)
+        adlar = cikti.split("\0")[:-1] if kod == 0 else []
+        gizli = [a for a in adlar if policy.hassas_mi(Path(a))]
+        if gizli:  # izlenen .env vb. icerigi modele gitmez, yalniz adi bildirilir
+            komut = [*komut, "--", ":/", *(f":(top,exclude,literal){a}" for a in gizli)]
+        kod, cikti = _calistir(komut, cwd)
         if kod != 0:
             if "not a git repository" in cikti.lower():  # ham git kullanim metni yerine
                 return {"hata": "Bu klasor bir git deposu degil; diff/review icin git gerekir.",
@@ -134,6 +141,7 @@ class GitAraclari:
             "staged": staged,
             "truncated": len(cikti) >= MAX_CIKTI,
             "diff": cikti,
+            "gizlenen": gizli,
         }
 
     def git_gecmis(self, klasor: str = "", adet: int = 20) -> dict:

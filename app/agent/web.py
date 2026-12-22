@@ -65,25 +65,40 @@ def html_metin(html: str) -> tuple[str, str]:
     return p.baslik.strip(), metin
 
 
+def _ipler(host: str) -> list:
+    """Host'un IP'leri; cozulemezse bos. IPv4 once: IPv6'si calismayan aglarda baglanabilsin."""
+    try:
+        adresler = {ai[4][0].split("%")[0] for ai in socket.getaddrinfo(host, None)}
+    except OSError:
+        return []
+    ipler = (ipaddress.ip_address(a) for a in adresler)
+    return sorted((getattr(i, "ipv4_mapped", None) or i for i in ipler), key=lambda i: i.version)
+
+
+def _ozel(ip) -> bool:
+    # is_global: ozel, loopback, link-local, ayrilmis ve CGNAT (100.64/10) disinda kalanlar
+    return not ip.is_global or ip.is_multicast
+
+
 def yerel_hedef_mi(host: str) -> bool:
     """Ozel/yerel ag hedefi (SSRF): web araci bunlara gitmez."""
-    try:
-        adresler = {ai[4][0] for ai in socket.getaddrinfo(host, None)}
-    except OSError:
-        return False  # cozulemeyen adres istekte zaten hata verir
-    for a in adresler:
-        ip = ipaddress.ip_address(a.split("%")[0])
-        ip = getattr(ip, "ipv4_mapped", None) or ip
-        if (
-            ip.is_private
-            or ip.is_loopback
-            or ip.is_link_local
-            or ip.is_reserved
-            or ip.is_multicast
-            or ip.is_unspecified
-        ):
-            return True
-    return False
+    return any(_ozel(ip) for ip in _ipler(host))
+
+
+def sabit_istek(url: str) -> tuple[str, dict]:
+    """(IP'li adres, httpx istek ekleri). DNS bir kez sorulur ve denetlenen IP'ye baglanilir; yoksa
+    ikinci sorguda yerel adres donduren alan adi (DNS rebinding) denetimi asardi. Sertifika ve Host
+    asil ada gore kalir."""
+    u = urlsplit(url)
+    host = u.hostname or ""
+    ipler = _ipler(host)
+    if not ipler:
+        raise ValueError(f"Adres cozulemedi: {host}")
+    if any(_ozel(ip) for ip in ipler):
+        raise ValueError(f"Yerel/ozel ag adresi okunamaz: {host}")
+    ip = f"[{ipler[0]}]" if ipler[0].version == 6 else str(ipler[0])
+    hedef = u._replace(netloc=f"{ip}:{u.port}" if u.port else ip).geturl()
+    return hedef, {"headers": {"Host": u.netloc}, "extensions": {"sni_hostname": host}}
 
 
 def url_dogrula(url: str) -> str:
@@ -104,7 +119,12 @@ def _ham_getir(url: str, izin, transport: Any, yerel_kontrol) -> dict:
         return {"hata": str(e)}
     izin(host, f"Web: {url[:200]}")
     adres = url
-    with httpx.Client(timeout=ZAMAN, transport=transport, follow_redirects=False) as c:
+    with httpx.Client(
+        timeout=ZAMAN,
+        transport=transport,
+        follow_redirects=False,
+        headers={"User-Agent": "Kairo/0.1"},
+    ) as c:
         for _ in range(MAX_YONLENDIRME + 1):
             try:
                 h = url_dogrula(adres)
@@ -115,8 +135,14 @@ def _ham_getir(url: str, izin, transport: Any, yerel_kontrol) -> dict:
             if h != host:  # baska siteye yonlendirme: yeni host da izin ister
                 izin(h, f"Web (yonlendirme): {adres[:200]}")
                 host = h
+            hedef, ek = adres, {}
+            if transport is None:
+                try:
+                    hedef, ek = sabit_istek(adres)
+                except ValueError as e:
+                    return {"hata": str(e)}
             try:
-                with c.stream("GET", adres, headers={"User-Agent": "Kairo/0.1"}) as r:
+                with c.stream("GET", hedef, **ek) as r:
                     if r.is_redirect and r.headers.get("location"):
                         adres = urljoin(adres, r.headers["location"])
                         continue

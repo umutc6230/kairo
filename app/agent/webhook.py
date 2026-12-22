@@ -12,6 +12,7 @@ Imza: X-YAS-Imza = "sha256=" + HMAC_SHA256(sir, f"{X-YAS-Zaman}.{X-YAS-Teslim}."
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import hmac
 import secrets
@@ -81,10 +82,9 @@ class WebhookDeposu:
                 d = dict(w)
                 sir = str(d.get("sir") or "")
                 if sir.startswith(_DPAPI_ONEK):
-                    try:
+                    # cozulemezse sifreli hali kalir: bos sirla imza kabul edilmez, kayit silinmez
+                    with contextlib.suppress(OSError, ValueError):
                         d["sir"] = dpapi.coz(sir.removeprefix(_DPAPI_ONEK))
-                    except (OSError, ValueError):
-                        d["sir"] = ""
                 elif sir:
                     duz_var = True
                 webhooklar.append(d)

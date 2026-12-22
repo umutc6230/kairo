@@ -1123,6 +1123,7 @@ export async function sonrakiOneri() {
     const { oneri } = await api("/api/sonraki-oneri", { method: "POST", govde: {
       kullanici: (kullanicilar[kullanicilar.length - 1]?.innerText || "").slice(-4000),
       asistan: asistan.slice(-6000),
+      oturum_id: oturum || "",
     } });
     const g = $("#girdi");
     // bu arada yeni tur, baska sohbet ya da yazilmaya baslanmis girdi: oneri gosterilmez

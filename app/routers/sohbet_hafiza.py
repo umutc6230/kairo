@@ -129,7 +129,8 @@ def router_olustur(b: Any) -> APIRouter:
             f"KULLANICI: {istek.kullanici[-1500:]}\n\nASISTAN: {istek.asistan[-4000:]}"
         )
         try:
-            async with asyncio.timeout(45), b.yonetici.kullan() as llm:
+            proje = b.oturumlar.getir(istek.oturum_id).alan if istek.oturum_id else ""
+            async with asyncio.timeout(45), b.yan_cagri(proje) as llm:
                 v = await llm.json_cikti(
                     istem,
                     {
@@ -184,7 +185,7 @@ def router_olustur(b: Any) -> APIRouter:
             raise UygulamaHatasi("Ozetlenecek kadar eski mesaj yok.")
         dokum = "\n\n".join(f"{m.rol.upper()}: {m.metin[:4000]}" for m in eski if m.metin)
         try:
-            async with b.yonetici.kullan() as llm:
+            async with b.yan_cagri(o.alan) as llm:
                 ozet = await llm.metin(
                     dokum[-48000:], sistem=OZET_TALIMATI, max_tokens=1200, dusunme="kapali"
                 )

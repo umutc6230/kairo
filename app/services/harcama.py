@@ -2,6 +2,7 @@
 
 import json
 import sqlite3
+import uuid
 from contextlib import closing
 from datetime import date
 from pathlib import Path
@@ -92,6 +93,16 @@ class Harcamalar:
                 )
             )
         self.yaz(satirlar)
+
+    def yan(self, model: str, proje: str, kullanim: dict | None):
+        """Sohbet mesaji/gorev olmayan model cagrisi (ozet, oneri, review)."""
+        k = kullanim or {}
+        maliyet = float(k.get("cost") or 0)
+        token = int(k.get("total_tokens") or 0)
+        if maliyet or token:
+            veri = dict(maliyet_usd=maliyet, token=token, model_cagrisi=1)
+            self.yaz([(f"y:{uuid.uuid4().hex}", date.today().isoformat(), model, proje,
+                       round(maliyet * 1_000_000), json.dumps(veri))])  # fmt: skip
 
     def bugun(self, sohbet=True):
         with closing(self.baglan()) as db:

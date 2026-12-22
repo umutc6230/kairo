@@ -105,7 +105,8 @@ def entegre_et(proje: Path, yol: Path, dal: str, mesaj: str, test_komutu: str = 
     if not yol.is_dir():
         raise UygulamaHatasi("Bu gorevin worktree'si bulunamadi (zaten entegre ya da silinmis).")
     # 1) worktree'deki degisiklikler ajan dalina commit
-    kod, cikti = _git(yol, "add", "-A")
+    # kum havuzunun gecici klasoru (kum.py) isin parcasi degil
+    kod, cikti = _git(yol, "add", "-A", "--", ".", ":(exclude,glob)**/.kairo-kum-tmp/**")
     if kod != 0:
         raise UygulamaHatasi(f"Ajan degisiklikleri hazirlanamadi: {cikti[:300]}")
     kod, cikti = _git(yol, "-c", "user.name=Kairo", "-c", "user.email=ajan@yerel",
