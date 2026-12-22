@@ -205,6 +205,8 @@ def _git_sizdirir_mi(komut: str) -> bool:
     if p[1].lower() == "show" and any(":" in x for x in hedef):  # --stat dosyayi yine tam basar
         dosyalar = [_GIT_DOSYA.fullmatch(x) for x in hedef]
         return any(m is None or hassas_mi(Path(m[1])) for m in dosyalar)
+    if p[1].lower() == "show" and any(re.match(r"[0-9a-f]{4,}(\W|$)", x, re.I) for x in hedef):
+        return True  # hash bir dosyanin olabilir; commit icin "git log --stat -1 <hash>" serbest
     return p[1].lower() not in ("status", "log") and not secenek & _GIT_OZET
 
 
