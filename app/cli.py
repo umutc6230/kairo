@@ -54,8 +54,13 @@ def _sunucu_baslat():
 
     from app.api import uygulama_olustur
     from app.config import veri_dizini
+    from app.services.tek_ornek import sahiplen
 
-    app = uygulama_olustur(veri_dizini(), gecit=False)  # CLI'de Ollama uyumlu sunucu acilmaz
+    dizin = veri_dizini()
+    kilit = sahiplen(dizin)
+    # CLI'de Ollama uyumlu sunucu acilmaz; acik penceredeki gorevlere ve ajan kuyruguna dokunulmaz
+    app = uygulama_olustur(dizin, gecit=False, sahip=kilit is not None, arka_isler=False)
+    app.state.kilit = kilit  # surec boyunca acik kalsin
     port = _bos_port()
     sunucu = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
     threading.Thread(target=sunucu.run, daemon=True).start()

@@ -286,12 +286,18 @@ def baglami_darat(
         )
 
     dusen = 0
-    while mesajlar_token(yeni) > sinir and len(yeni) > 2:
-        # sistem mesajini ve son kullanici mesajini koru, aradan en eskiyi dusur
-        bas = 1 if yeni and yeni[0].get("role") == "system" else 0
-        if bas >= len(yeni) - 1:
-            break
-        yeni.pop(bas)
+    bas = 1 if yeni[0].get("role") == "system" else 0
+    # sistem mesajini, gorevi (son kullanici mesaji) ve son arac turunu koru, en eskiyi dusur
+    gorev = next(
+        (m for m in reversed(yeni) if m.get("role") == "user" and not _gorsel_mesaji_mi(m)), None
+    )
+    son = len(yeni) - 1
+    while son > bas and (yeni[son].get("role") == "tool" or _gorsel_mesaji_mi(yeni[son])):
+        son -= 1
+    adaylar = [m for m in yeni[bas:son] if m is not gorev]
+    while mesajlar_token(yeni) > sinir and adaylar:
+        eski = adaylar.pop(0)
+        yeni = [m for m in yeni if m is not eski]
         dusen += 1
     if dusen:
         yeni = protokol_temizle(yeni)
@@ -555,7 +561,8 @@ async def arac_calistir(
                 from app.agent.runner import arguman_adlari
 
                 sonuc = await asyncio.to_thread(fonk, **arguman_adlari(argumanlar))
-            except (TypeError, ValueError, OSError) as e:
+            except Exception as e:  # noqa: BLE001 - tek arac hatasi sohbeti dusurmesin
+                logger.opt(exception=e).debug("Arac hatasi: {}", ad)
                 sonuc = {"hata": f"{type(e).__name__}: {e}"}
     gorsel = sonuc.pop("_gorsel", None) if isinstance(sonuc, dict) else None
     metin, kesildi = sonuc_kisalt(sonuc)
@@ -581,6 +588,16 @@ async def arac_calistir(
     if gorsel:  # gorsel_oku: tur sonunda ayri kullanici mesajiyla modele verilir (sira kurali)
         mesaj["_gorsel"] = gorsel
     return mesaj, kayit
+
+
+def _gorsel_mesaji_mi(m: dict) -> bool:
+    """gorsel_mesaji() ciktisi mi? Rolu 'user' ama kullanicinin yazdigi mesaj degil."""
+    ic = m.get("content")
+    return (
+        isinstance(ic, list)
+        and bool(ic)
+        and str(ic[0].get("text", "")).startswith("[gorsel_oku sonucu")
+    )
 
 
 def gorsel_mesaji(gorseller: list[dict]) -> dict:

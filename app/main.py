@@ -14,14 +14,17 @@ import time
 import webbrowser
 from pathlib import Path
 
+import httpx
 import uvicorn
 from loguru import logger
 
 from app import URUN_ADI, URUN_SAHIBI, URUN_SAHIBI_GITHUB, URUN_SAHIBI_X, __version__
 from app.api import uygulama_olustur
 from app.config import OrtamAyarlari, veri_dizini
+from app.routers import OTURUM_BASLIGI
 from app.services.ayarlar import AyarDeposu
-from app.services.depo import json_yaz
+from app.services.depo import json_oku, json_yaz
+from app.services.tek_ornek import sahiplen
 
 YARDIM_SONU = f"Urun sahibi: {URUN_SAHIBI}  |  X: {URUN_SAHIBI_X}  |  GitHub: {URUN_SAHIBI_GITHUB}"
 
@@ -45,6 +48,22 @@ def _baglanti_yaz(dizin: Path, port: int, anahtar: str) -> Path:
         },
     )
     return yol
+
+
+def _acik_kairo(dizin: Path) -> bool | None:
+    """Veri klasorunu kullanan Kairo'nun penceresini one getirir. True: pencere one geldi,
+    False: penceresiz calisiyor (--sunucu), None: ulasilamadi (or. komut satiri ajani)."""
+    for _ in range(10):  # yeni aciliyor olabilir
+        b = json_oku(dizin / "baglanti.json", {}) or {}
+        with contextlib.suppress(httpx.HTTPError, KeyError, ValueError):
+            r = httpx.post(
+                f"{b['url']}/api/pencere/one",
+                headers={OTURUM_BASLIGI: b["oturum_anahtari"]},
+                timeout=2,
+            )
+            return bool(r.json()["pencere"])
+        time.sleep(0.5)
+    return None
 
 
 def _baglanti_sil(yol: Path) -> None:
@@ -248,7 +267,21 @@ def main(argv: list[str] | None = None) -> int:
     def kapat() -> None:  # --sunucu modunda /api/yerel/kapat ile
         sunucu.should_exit = True
 
-    fastapi_app = uygulama_olustur(dizin, kapat=kapat if args.sunucu else None)
+    pencereli = not (args.sunucu or args.tarayici)
+    kilit = sahiplen(dizin)  # surec boyunca acik kalir
+    acik = None if kilit else _acik_kairo(dizin)
+    if acik and pencereli:
+        logger.info("Kairo zaten acik; penceresi one getirildi.")
+        return 0
+    # shortcut: penceresiz Kairo sonradan kapanirsa arka isler yeniden baslatinca surer
+    fastapi_app = uygulama_olustur(
+        dizin,
+        kapat=kapat if args.sunucu else None,
+        sahip=kilit is not None,
+        arka_isler=acik is None,
+    )
+    if pencereli:  # pencere birazdan acilacak: o arada gelen ikinci tiklama yeni kopya acmasin
+        fastapi_app.state.one_getir = lambda: True
     fastapi_app.state.izin_adresi = f"http://127.0.0.1:{port}/api/cc-izin"  # Claude Code hook'u
     sunucu = uvicorn.Server(
         uvicorn.Config(
@@ -299,13 +332,14 @@ def main(argv: list[str] | None = None) -> int:
             )
             api._pencere.events.shown += lambda: pencere_ikonu(api._pencere)
 
-            def one_getir() -> None:  # genel kisayol: pencere one gelsin
+            def one_getir() -> bool:  # genel kisayol / ikinci acilis: pencere one gelsin
                 api._pencere.restore()
                 api._pencere.show()
                 with contextlib.suppress(Exception):
                     api._pencere.native.Invoke(
                         __import__("System").Action(api._pencere.native.Activate)
                     )
+                return True
 
             fastapi_app.state.one_getir = one_getir
             if AyarDeposu(dizin).oku().sistem_tepsisi:

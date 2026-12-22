@@ -221,7 +221,11 @@ def uygulama_olustur(
     or_transport: Any = None,
     ollama_transport: Any = None,
     gecit: bool = True,
+    sahip: bool = True,
+    arka_isler: bool = True,
 ) -> FastAPI:
+    """sahip=False: veri klasorunu baska bir Kairo kullaniyor, onun calisan gorevlerine dokunma.
+    arka_isler=False: ajan kuyrugu, rutinler ve Telegram o surecte isler (iki kez calismasin)."""
     kayit = ModelKaydi(veri_dizini)
     kayit.yukle()
     ayarlar = AyarDeposu(veri_dizini)
@@ -437,7 +441,8 @@ def uygulama_olustur(
         )
 
     run_deposu = RunDeposu(veri_dizini)
-    run_deposu.kurtar()
+    if sahip:
+        run_deposu.kurtar()
 
     def gorev_alani(proje_id: str = "") -> CalismaAlani:
         if proje_id:
@@ -1013,12 +1018,12 @@ def uygulama_olustur(
         for t in tetikler:
             await _tetikle(t)
         for z in zamanlayici.liste():
-            if not z.bitis_kosulu or not z.aktif or not z.son_run:
+            if not z.bitis_kosulu or not z.aktif or not (son_run := zamanlayici.son_run(z)):
                 continue
             with contextlib.suppress(Exception):
-                r = run_deposu.getir(z.son_run)
+                r = run_deposu.getir(son_run)
                 if r.durum in BITMIS_RUN and r.sonuc.ozet.lstrip().startswith(HEDEF_ISARETI):
-                    zamanlayici.guncelle(z.id, {"aktif": False})
+                    zamanlayici.hedefe_ulasti(z.id, simdi or datetime.now(UTC))
                     if ayarlar.oku().bildirim_zamanlama:
                         await asyncio.to_thread(
                             mda.bildirim, URUN_ADI, f"Rutin hedefine ulasti ve durdu: {z.ad}"
@@ -1278,10 +1283,11 @@ def uygulama_olustur(
                 await asyncio.to_thread(Yedekler(oturumlar).olustur, True)
         if gecit and a.sunucu_acik:
             await agecidi.baslat(a.sunucu_port)
-        zd = asyncio.create_task(_zamanlayici_dongusu()) if gecit else None
-        ad_ = asyncio.create_task(_ajan_dongusu())
+        zd = asyncio.create_task(_zamanlayici_dongusu()) if gecit and arka_isler else None
+        ad_ = asyncio.create_task(_ajan_dongusu()) if arka_isler else None
         if gecit:
-            telegram.baslat(_telegram_mesaj)
+            if arka_isler:
+                telegram.baslat(_telegram_mesaj)
             kisayol_tutucu[0].ayarla(a.hizli_kisayol)
             threading.Thread(target=_cc_esitle, name="cc-esitle", daemon=True).start()
             asyncio.get_running_loop().run_in_executor(None, _isit_baglam)
@@ -1291,7 +1297,8 @@ def uygulama_olustur(
         cc_dur.set()
         if zd:
             zd.cancel()
-        ad_.cancel()
+        if ad_:
+            ad_.cancel()
         telegram.durdur()
         await uzak_sunucu.kapat()
         await ajan.kapat()
@@ -1310,7 +1317,7 @@ def uygulama_olustur(
 
     app = FastAPI(title=URUN_ADI, version=__version__, lifespan=omur)
     app_tutucu.append(app)
-    app.state.one_getir = lambda: None
+    app.state.one_getir = lambda: False  # pencere yok; main.py gercegini takar
     kisayol = mda.GenelKisayol(lambda: app.state.one_getir())
     kisayol_tutucu.append(kisayol)
 

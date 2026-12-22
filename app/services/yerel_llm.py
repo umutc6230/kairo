@@ -109,6 +109,7 @@ MODEL_SECENEKLERI = [  # AI Ayarlari ekrani icin
 OCR_TALIMATI = "Resimdeki tum yaziyi aynen, satir satir yaz. Yorum ekleme."
 KESILDI_MESAJI = "Cevap token sinirina takildi; max_tokens artirin ya da dusunmeyi azaltin."
 ZAMAN_ASIMI_MESAJI = "Yerel model zamaninda cevap vermedi."
+BAGLANTI_KOPTU_MESAJI = "Modelle baglanti koptu; tekrar deneyin."
 OCR_UZUN_KENAR = 1600  # gorsel bu boyuta kucultulur: token ve sure duser, 8192 context'e sigar
 PDF_DPI = 200
 # Uzun metin parcasi. Olcum (2026-11-08, /tokenize): Turkce ~3.3 karakter/token.
@@ -613,6 +614,8 @@ class YerelLLM:
             raise SunucuKapali() from e
         except httpx.TimeoutException as e:
             raise ModelCevapHatasi(ZAMAN_ASIMI_MESAJI) from e
+        except httpx.TransportError as e:
+            raise ModelCevapHatasi(BAGLANTI_KOPTU_MESAJI) from e
         if r.status_code >= 400:
             self._hata_firlat(r.status_code, r.text)
         veri = r.json()
@@ -747,6 +750,8 @@ class YerelLLM:
             r = await self._istemci.post(f"{self.kok}/tokenize", json={"content": metin})
         except httpx.ConnectError as e:
             raise SunucuKapali() from e
+        except httpx.TransportError as e:
+            raise ModelCevapHatasi(BAGLANTI_KOPTU_MESAJI) from e
         if r.status_code >= 400:
             self._hata_firlat(r.status_code, r.text)
         return len(r.json().get("tokens", []))
@@ -864,6 +869,8 @@ class YerelLLM:
             raise SunucuKapali() from e
         except httpx.TimeoutException as e:
             raise ModelCevapHatasi(ZAMAN_ASIMI_MESAJI) from e
+        except httpx.TransportError as e:
+            raise ModelCevapHatasi(BAGLANTI_KOPTU_MESAJI) from e
 
     async def akis_olaylari(
         self,
@@ -938,6 +945,8 @@ class YerelLLM:
             raise SunucuKapali() from e
         except httpx.TimeoutException as e:
             raise ModelCevapHatasi(ZAMAN_ASIMI_MESAJI) from e
+        except httpx.TransportError as e:
+            raise ModelCevapHatasi(BAGLANTI_KOPTU_MESAJI) from e
         if cagrilar:
             sirali = [cagrilar[i] for i in sorted(cagrilar)]
             for i, k in enumerate(sirali):
