@@ -267,6 +267,9 @@ class Indirme:
         return d
 
 
+AKTIF_INDIRME = ("bekliyor", "iniyor", "dogrulaniyor")
+
+
 class Indirici:
     def __init__(self, magaza: Magaza, kayit: ModelKaydi, klasor: Callable[[], Path]) -> None:
         self.magaza = magaza
@@ -286,10 +289,24 @@ class Indirici:
         except OSError:
             return None
 
+    def _anahtar_sec(self, repo: str) -> str:
+        """Depo kayitliysa kendi anahtari; ayni adli BASKA depo varsa yazar adi eklenir."""
+        kayitlar = self.kayit.oku()
+        if kendi := next((p["anahtar"] for p in kayitlar if p.get("repo") == repo), None):
+            return kendi
+        dolu = {p["anahtar"] for p in kayitlar}
+        dolu |= {i.anahtar for i in self.indirmeler.values() if i.durum in AKTIF_INDIRME}
+        anahtar = anahtar_uret(repo)
+        return anahtar_uret(repo.replace("/", "-")) if anahtar in dolu else anahtar
+
+    @staticmethod
+    def _baskasinin_dosyalari(anahtar: str) -> set[str]:
+        return {
+            d for k, p in MODELLER.items() if k != anahtar for d in (p.dosya, p.mmproj, p.mtp) if d
+        }
+
     async def baslat(self, repo: str) -> Indirme:
-        if any(
-            i.repo == repo and i.durum in ("bekliyor", "iniyor") for i in self.indirmeler.values()
-        ):
+        if any(i.repo == repo and i.durum in AKTIF_INDIRME for i in self.indirmeler.values()):
             raise UygulamaHatasi("Bu model zaten indiriliyor.")
         bilgi = await self.magaza.dosya_bilgileri(repo)
         model, mmproj = dosya_sec(list(bilgi))
@@ -312,7 +329,18 @@ class Indirici:
             raise UygulamaHatasi(
                 f"Diskte yer yok: {toplam / 1024**3:.1f} GB gerekli, {bos} GB bos (2 GB pay)."
             )
-        i = Indirme(uuid.uuid4().hex[:10], repo, anahtar_uret(repo), dosyalar, toplam)
+        anahtar = self._anahtar_sec(repo)
+        inenler = {
+            d["parca"]
+            for i in self.indirmeler.values()
+            if i.durum in AKTIF_INDIRME
+            for d in i.dosyalar
+        }
+        for d in dosyalar:  # ayni adli dosya baska depodan iniyorsa ayni .part'a yazilmaz
+            d["parca"] = f"{d['ad']}.part"
+            if d["parca"] in inenler:
+                d["parca"] = f"{anahtar}-{d['parca']}"
+        i = Indirme(uuid.uuid4().hex[:10], repo, anahtar, dosyalar, toplam)
         self.indirmeler[i.id] = i
         self._gorevler[i.id] = asyncio.create_task(self._calistir(i))
         return i
@@ -330,18 +358,35 @@ class Indirici:
             i.durum = "iniyor"
             onceki = 0
             for d in i.dosyalar:
-                await self._dosya_indir(i, d, gecici / f"{d['ad']}.part", onceki)
+                await self._dosya_indir(i, d, gecici / d["parca"], onceki)
                 onceki += d["boyut"]
             i.durum = "dogrulaniyor"
             for d in i.dosyalar:
-                parca = gecici / f"{d['ad']}.part"
+                parca = gecici / d["parca"]
                 if d["sha256"] and await asyncio.to_thread(_sha256, parca) != d["sha256"]:
                     parca.unlink(missing_ok=True)
                     raise UygulamaHatasi(f"SHA256 eslesmedi, dosya silindi: {d['ad']}")
             hedef_klasor = self.model_klasoru / "models"
             hedef_klasor.mkdir(parents=True, exist_ok=True)
+            baska = self._baskasinin_dosyalari(i.anahtar)
+            mevcut = {
+                d["ad"]: await asyncio.to_thread(_sha256, hedef_klasor / d["ad"])
+                for d in i.dosyalar
+                if d["ad"] in baska and (hedef_klasor / d["ad"]).is_file()
+            }
+            # buradan kayda kadar await yok: es zamanli iki indirme ayni ada karar veremez
+            baska = self._baskasinin_dosyalari(i.anahtar)
+            kendi = MODELLER.get(i.anahtar)
             for d in i.dosyalar:
-                (gecici / f"{d['ad']}.part").replace(hedef_klasor / d["ad"])
+                parca, ozel = gecici / d["parca"], f"{i.anahtar}-{d['ad']}"
+                if kendi and ozel in (kendi.dosya, kendi.mmproj, kendi.mtp):
+                    d["ad"] = ozel
+                elif d["ad"] in baska and (hedef_klasor / d["ad"]).exists():
+                    if d["sha256"] and mevcut.get(d["ad"]) == d["sha256"]:
+                        parca.unlink()  # icerik ayni: tek kopya iki modele yeter
+                        continue
+                    d["ad"] = ozel  # farkli modelin dosyasi: ezilmez
+                parca.replace(hedef_klasor / d["ad"])
             model = i.dosyalar[0]
             mmproj = next((d for d in i.dosyalar if d.get("tur") == "mmproj"), None)
             mtp = next((d for d in i.dosyalar if d.get("tur") == "mtp"), None)
@@ -405,8 +450,9 @@ class Indirici:
         if profil is None:
             raise Bulunamadi(f"Model bulunamadi: {anahtar}")
         silinen = []
+        baska = self._baskasinin_dosyalari(anahtar)
         for ad in (profil.dosya, profil.mmproj, profil.mtp):
-            if not ad:
+            if not ad or ad in baska:  # baska modelin de kullandigi dosya kalir
                 continue
             # komple: model dosyasi + yarim kalmis indirme parcasi
             for yol in (

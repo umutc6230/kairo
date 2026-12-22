@@ -78,7 +78,7 @@ async def test_koruma_ve_yedek_api(istemci):
     await istemci.post("/api/oturumlar")
     yol = "/api/sohbet-yedekleri"
     for _ in range(8):
-        adlar = (await istemci.post(yol)).json()
+        adlar = (await istemci.post(yol)).json()["yedekler"]
     assert len(adlar) == 7
     sec = yol + "/" + adlar[0]
     assert (await istemci.post(sec)).json()["adet"] >= 1

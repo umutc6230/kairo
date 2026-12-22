@@ -88,7 +88,10 @@ export function korumaKur(kap, kaydet) {
           bul("bilgi").textContent = t("Geri yüklenen sohbet sayısı") + " · " + v.adet;
           document.dispatchEvent(new Event("oturumlar-degisti"));
         }
-        else doldur(v);
+        else if (is === "al") {
+          doldur(v.yedekler);
+          if (v.atlanan) bul("bilgi").textContent = t("Okunamadığı için yedeğe alınmayan sohbet sayısı") + " · " + v.atlanan;
+        } else doldur(v);
       } catch (e) { hata(e); }
       finally { btn.disabled = is !== "al" && !liste.value; }
     };

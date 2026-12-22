@@ -7,6 +7,8 @@ import uuid
 from datetime import datetime
 from threading import RLock
 
+from loguru import logger
+
 from app.exceptions import UygulamaHatasi
 from app.services.oturumlar import Oturum
 
@@ -31,14 +33,16 @@ class Yedekler:
                 reverse=True,
             )
 
-    def olustur(self, otomatik=False):
+    def olustur(self, otomatik=False) -> int:
+        """Yedek alir; okunamadigi icin atlanan sohbet sayisini dondurur."""
         with _kilit:
             simdi = datetime.now()
             if otomatik and any(x.startswith(simdi.strftime("%Y%m%d")) for x in self.liste()):
-                return
+                return 0
             yollar = list(self.depo.dizin.glob("*.json"))
             if not yollar:
-                return
+                return 0
+            alinan = atlanan = 0
             self.kok.mkdir(exist_ok=True)
             hedef = self.kok / simdi.strftime("%Y%m%d-%H%M%S-%f.json.gz")
             gecici = hedef.with_suffix(".tmp")
@@ -46,12 +50,24 @@ class Yedekler:
                 with gzip.open(gecici, "wt", encoding="utf8") as f:
                     for p in yollar:
                         if not p.is_symlink() and re.fullmatch("[a-f0-9]{6,32}", p.stem):
-                            f.write(self.depo.getir(p.stem).model_dump_json() + "\n")
+                            try:
+                                satir = self.depo.getir(p.stem).model_dump_json()
+                            except (UygulamaHatasi, ValueError, TypeError, OSError) as e:
+                                atlanan += 1
+                                logger.warning("Sohbet yedege alinamadi: {} ({})", p.name, e)
+                                continue
+                            f.write(satir + "\n")
+                            alinan += 1
+                if not alinan and atlanan:
+                    raise UygulamaHatasi("Yedeklenecek okunabilir sohbet yok.")
                 gecici.replace(hedef)
             finally:
                 gecici.unlink(missing_ok=True)
-            for ad in self.liste()[7:]:
-                (self.kok / ad).unlink()
+            # bozuk sohbetin son saglam kopyasi eski bir yedekte olabilir: bozukken silinmez
+            if not atlanan:
+                for ad in self.liste()[7:]:
+                    (self.kok / ad).unlink()
+            return atlanan
 
     def isle(self, ad, sil=False):
         with _kilit:

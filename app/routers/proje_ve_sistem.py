@@ -501,9 +501,9 @@ def router_olustur(b: Any) -> APIRouter:
         return yedek.liste()
 
     @r.post("/api/sohbet-yedekleri")
-    def yedek_al() -> list[str]:
-        yedek.olustur()
-        return yedek.liste()
+    def yedek_al() -> dict:
+        atlanan = yedek.olustur()
+        return {"yedekler": yedek.liste(), "atlanan": atlanan}
 
     @r.post("/api/sohbet-yedekleri/{ad}")
     def yedek_ac(ad: str) -> dict:
