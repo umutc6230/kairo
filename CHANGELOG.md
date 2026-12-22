@@ -3,6 +3,8 @@
 Kairo icin onemli degisiklikler. En yeni en ustte. Tweet'e girmemis kayitlar "Yayinlanmamis" altinda birikir.
 
 ## Yayinlanmamis
+
+## 2026-12-22 (tweet: 2026-12-22)
 - Sabitlenen sohbetler, panel düzeni ve kapalı gruplar uygulama yeniden açılınca kaybolmaz.
 - "/export" ve hafıza dışa aktarma masaüstünde gerçekten dosya kaydeder.
 - Terminal uzun çıktıdan sonra da yeni satırları gösterir; Esc ile kapanan Claude Code izin penceresi yeniden sorulur.
