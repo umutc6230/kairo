@@ -3,6 +3,8 @@
 Kairo icin onemli degisiklikler. En yeni en ustte. Tweet'e girmemis kayitlar "Yayinlanmamis" altinda birikir.
 
 ## Yayinlanmamis
+- Durdurulan ya da hata veren cevapların ücreti de günlük bütçeye yazılır; sağlayıcının bildirmediği kısım liste fiyatından tahmin edilip "~" ile gösterilir.
+- Hiç araç kullanmadan "düzelttim" ya da "düzeltiyorum" diyen ajan cevabı başarılı sayılmaz; ajan işi gerçekten yapmaya yönlendirilir.
 - Cevap sırasında bağlantı koparsa o ana kadar yazılan metin saklanır; hatalı bir araç çağrısı artık sohbeti ya da görevi düşürmez.
 - Uzun görevlerde bağlam dolunca ajan asıl görevi ve son adımını unutmaz.
 - Bitiş koşullu rutinler hedefe ulaşınca durur ve diğer rutinleri engellemez; Telegram cevabı gidemezse kanal çalışmaya devam eder, aynı mesaj iki kez işlenmez.
